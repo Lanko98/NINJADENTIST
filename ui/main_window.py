@@ -1,4 +1,4 @@
-from ui.patients_page import PatientsPage
+
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QFrame, QLabel,
     QPushButton, QVBoxLayout, QHBoxLayout,
@@ -14,6 +14,7 @@ from config import (
 )
 
 from ui.clinic_setup_page import ClinicSetupPage
+from ui.patients_page import PatientsPage
 
 
 class MainWindow(QMainWindow):
@@ -22,6 +23,7 @@ class MainWindow(QMainWindow):
         super().__init__()
 
         self.setWindowTitle(APP_NAME)
+
         self.setMinimumSize(
             WINDOW_MIN_WIDTH,
             WINDOW_MIN_HEIGHT
@@ -34,6 +36,10 @@ class MainWindow(QMainWindow):
 
         self.build_interface()
         self.show_page("dashboard")
+
+    # ---------------------------------
+    # Main Interface
+    # ---------------------------------
 
     def build_interface(self):
 
@@ -48,6 +54,7 @@ class MainWindow(QMainWindow):
         main_layout.addWidget(self.sidebar)
 
         content_area = QWidget()
+
         content_layout = QVBoxLayout(content_area)
         content_layout.setContentsMargins(0, 0, 0, 0)
         content_layout.setSpacing(0)
@@ -62,6 +69,10 @@ class MainWindow(QMainWindow):
 
         main_layout.addWidget(content_area, 1)
 
+    # ---------------------------------
+    # Sidebar
+    # ---------------------------------
+
     def create_sidebar(self):
 
         sidebar = QFrame()
@@ -69,6 +80,7 @@ class MainWindow(QMainWindow):
         sidebar.setFixedWidth(245)
 
         layout = QVBoxLayout(sidebar)
+
         layout.setContentsMargins(12, 22, 12, 15)
         layout.setSpacing(7)
 
@@ -103,6 +115,7 @@ class MainWindow(QMainWindow):
         for page_id, title in menu_items:
 
             button = QPushButton(title)
+
             button.setObjectName("NavButton")
             button.setCheckable(True)
             button.setMinimumHeight(43)
@@ -125,6 +138,10 @@ class MainWindow(QMainWindow):
 
         return sidebar
 
+    # ---------------------------------
+    # Top Bar
+    # ---------------------------------
+
     def create_topbar(self):
 
         topbar = QFrame()
@@ -137,53 +154,80 @@ class MainWindow(QMainWindow):
         self.page_title = QLabel("الرئيسية")
         self.page_title.setObjectName("PageTitle")
 
-        clinic_name = QLabel("عيادتي")
-        clinic_name.setObjectName("Muted")
+        self.clinic_name_label = QLabel("عيادتي")
+        self.clinic_name_label.setObjectName("Muted")
 
         layout.addWidget(self.page_title)
         layout.addStretch()
-        layout.addWidget(clinic_name)
+        layout.addWidget(self.clinic_name_label)
 
         return topbar
+
+    # ---------------------------------
+    # Create Pages
+    # ---------------------------------
 
     def create_pages(self):
 
         self.add_dashboard()
 
         pages = {
-            "patients": "إدارة المرضى",
-            "appointments": "المواعيد",
+            "appointments": "إدارة المواعيد",
             "medical": "الملف الطبي",
             "treatment": "خطط العلاج",
             "finance": "الحسابات والمالية",
             "insurance": "التأمين والتعاقدات",
             "inventory": "المخازن",
             "employees": "الأطباء والموظفون",
-            "laboratory": "المعامل",
+            "laboratory": "إدارة المعامل",
             "crm": "متابعة المرضى",
             "reports": "التقارير والإحصائيات",
         }
 
         for page_id, title in pages.items():
-            self.add_placeholder_page(page_id, title)
+
+            self.add_placeholder_page(
+                page_id,
+                title
+            )
+
+        # Patient Management
+
+        patients_page = PatientsPage()
+
+        self.stack.addWidget(patients_page)
+        self.pages["patients"] = patients_page
+
+        # Clinic Setup
 
         settings_page = ClinicSetupPage()
+
         self.stack.addWidget(settings_page)
         self.pages["settings"] = settings_page
+
+    # ---------------------------------
+    # Dashboard
+    # ---------------------------------
 
     def add_dashboard(self):
 
         page = QWidget()
+
         layout = QVBoxLayout(page)
+
         layout.setContentsMargins(25, 25, 25, 25)
         layout.setSpacing(20)
 
-        welcome = QLabel("مرحباً بك في Ninja Dentist")
+        welcome = QLabel(
+            "مرحباً بك في Ninja Dentist"
+        )
+
         welcome.setObjectName("PageTitle")
 
         description = QLabel(
             "نظام الإدارة المتكامل لعيادات ومراكز الأسنان"
         )
+
         description.setObjectName("Muted")
 
         layout.addWidget(welcome)
@@ -204,13 +248,17 @@ class MainWindow(QMainWindow):
             card = QFrame()
             card.setObjectName("StatCard")
             card.setMinimumHeight(125)
+
             card.setSizePolicy(
                 QSizePolicy.Expanding,
                 QSizePolicy.Fixed
             )
 
             card_layout = QVBoxLayout(card)
-            card_layout.setContentsMargins(18, 18, 18, 18)
+
+            card_layout.setContentsMargins(
+                18, 18, 18, 18
+            )
 
             title_label = QLabel(title)
             title_label.setObjectName("StatTitle")
@@ -234,7 +282,10 @@ class MainWindow(QMainWindow):
         activity_card.setObjectName("ContentCard")
 
         activity_layout = QVBoxLayout(activity_card)
-        activity_layout.setContentsMargins(20, 20, 20, 20)
+
+        activity_layout.setContentsMargins(
+            20, 20, 20, 20
+        )
 
         section_title = QLabel("النشاط اليومي")
         section_title.setObjectName("SectionTitle")
@@ -243,6 +294,7 @@ class MainWindow(QMainWindow):
             "سيظهر هنا ملخص المواعيد والعمليات اليومية "
             "بعد تفعيل وحدات البرنامج."
         )
+
         activity_text.setObjectName("Placeholder")
         activity_text.setWordWrap(True)
 
@@ -256,10 +308,16 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(page)
         self.pages["dashboard"] = page
 
+    # ---------------------------------
+    # Placeholder Pages
+    # ---------------------------------
+
     def add_placeholder_page(self, page_id, title):
 
         page = QWidget()
+
         layout = QVBoxLayout(page)
+
         layout.setContentsMargins(30, 30, 30, 30)
 
         heading = QLabel(title)
@@ -269,6 +327,7 @@ class MainWindow(QMainWindow):
             "هذه الوحدة قيد التطوير.\n"
             "سيتم إضافة وظائفها في المرحلة المخصصة لها."
         )
+
         message.setObjectName("Placeholder")
         message.setAlignment(Qt.AlignCenter)
         message.setWordWrap(True)
@@ -277,6 +336,7 @@ class MainWindow(QMainWindow):
         content_card.setObjectName("ContentCard")
 
         card_layout = QVBoxLayout(content_card)
+
         card_layout.addStretch()
         card_layout.addWidget(message)
         card_layout.addStretch()
@@ -288,15 +348,24 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(page)
         self.pages[page_id] = page
 
+    # ---------------------------------
+    # Navigation
+    # ---------------------------------
+
     def show_page(self, page_id):
 
         if page_id not in self.pages:
             return
 
-        self.stack.setCurrentWidget(self.pages[page_id])
+        self.stack.setCurrentWidget(
+            self.pages[page_id]
+        )
 
         for key, button in self.nav_buttons.items():
-            button.setChecked(key == page_id)
+
+            button.setChecked(
+                key == page_id
+            )
 
         titles = {
             "dashboard": "الرئيسية",
@@ -317,3 +386,13 @@ class MainWindow(QMainWindow):
         self.page_title.setText(
             titles.get(page_id, "")
         )
+
+        if page_id == "settings":
+            from database.db import get_setting
+
+            name = get_setting(
+                "clinic_name",
+                "عيادتي"
+            )
+
+            self.clinic_name_label.setText(name)
