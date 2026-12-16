@@ -1,8 +1,15 @@
 
 from PySide6.QtWidgets import (
-    QMainWindow, QWidget, QFrame, QLabel,
-    QPushButton, QVBoxLayout, QHBoxLayout,
-    QStackedWidget, QGridLayout, QSizePolicy
+    QMainWindow,
+    QWidget,
+    QFrame,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QHBoxLayout,
+    QStackedWidget,
+    QGridLayout,
+    QSizePolicy,
 )
 from PySide6.QtCore import Qt
 
@@ -10,7 +17,7 @@ from config import (
     APP_NAME,
     APP_VERSION,
     WINDOW_MIN_WIDTH,
-    WINDOW_MIN_HEIGHT
+    WINDOW_MIN_HEIGHT,
 )
 
 from ui.clinic_setup_page import ClinicSetupPage
@@ -23,7 +30,6 @@ class MainWindow(QMainWindow):
         super().__init__()
 
         self.setWindowTitle(APP_NAME)
-
         self.setMinimumSize(
             WINDOW_MIN_WIDTH,
             WINDOW_MIN_HEIGHT
@@ -80,7 +86,6 @@ class MainWindow(QMainWindow):
         sidebar.setFixedWidth(245)
 
         layout = QVBoxLayout(sidebar)
-
         layout.setContentsMargins(12, 22, 12, 15)
         layout.setSpacing(7)
 
@@ -115,7 +120,6 @@ class MainWindow(QMainWindow):
         for page_id, title in menu_items:
 
             button = QPushButton(title)
-
             button.setObjectName("NavButton")
             button.setCheckable(True)
             button.setMinimumHeight(43)
@@ -171,7 +175,7 @@ class MainWindow(QMainWindow):
 
         self.add_dashboard()
 
-        pages = {
+        placeholder_pages = {
             "appointments": "إدارة المواعيد",
             "medical": "الملف الطبي",
             "treatment": "خطط العلاج",
@@ -184,24 +188,16 @@ class MainWindow(QMainWindow):
             "reports": "التقارير والإحصائيات",
         }
 
-        for page_id, title in pages.items():
+        for page_id, title in placeholder_pages.items():
+            self.add_placeholder_page(page_id, title)
 
-            self.add_placeholder_page(
-                page_id,
-                title
-            )
-
-        # Patient Management
-
+        # Patients Page
         patients_page = PatientsPage()
-
         self.stack.addWidget(patients_page)
         self.pages["patients"] = patients_page
 
-        # Clinic Setup
-
+        # Clinic Settings Page
         settings_page = ClinicSetupPage()
-
         self.stack.addWidget(settings_page)
         self.pages["settings"] = settings_page
 
@@ -214,20 +210,15 @@ class MainWindow(QMainWindow):
         page = QWidget()
 
         layout = QVBoxLayout(page)
-
         layout.setContentsMargins(25, 25, 25, 25)
         layout.setSpacing(20)
 
-        welcome = QLabel(
-            "مرحباً بك في Ninja Dentist"
-        )
-
+        welcome = QLabel("مرحباً بك في Ninja Dentist")
         welcome.setObjectName("PageTitle")
 
         description = QLabel(
             "نظام الإدارة المتكامل لعيادات ومراكز الأسنان"
         )
-
         description.setObjectName("Muted")
 
         layout.addWidget(welcome)
@@ -255,7 +246,6 @@ class MainWindow(QMainWindow):
             )
 
             card_layout = QVBoxLayout(card)
-
             card_layout.setContentsMargins(
                 18, 18, 18, 18
             )
@@ -282,7 +272,6 @@ class MainWindow(QMainWindow):
         activity_card.setObjectName("ContentCard")
 
         activity_layout = QVBoxLayout(activity_card)
-
         activity_layout.setContentsMargins(
             20, 20, 20, 20
         )
@@ -294,7 +283,6 @@ class MainWindow(QMainWindow):
             "سيظهر هنا ملخص المواعيد والعمليات اليومية "
             "بعد تفعيل وحدات البرنامج."
         )
-
         activity_text.setObjectName("Placeholder")
         activity_text.setWordWrap(True)
 
@@ -317,7 +305,6 @@ class MainWindow(QMainWindow):
         page = QWidget()
 
         layout = QVBoxLayout(page)
-
         layout.setContentsMargins(30, 30, 30, 30)
 
         heading = QLabel(title)
@@ -336,7 +323,6 @@ class MainWindow(QMainWindow):
         content_card.setObjectName("ContentCard")
 
         card_layout = QVBoxLayout(content_card)
-
         card_layout.addStretch()
         card_layout.addWidget(message)
         card_layout.addStretch()
@@ -362,10 +348,7 @@ class MainWindow(QMainWindow):
         )
 
         for key, button in self.nav_buttons.items():
-
-            button.setChecked(
-                key == page_id
-            )
+            button.setChecked(key == page_id)
 
         titles = {
             "dashboard": "الرئيسية",
