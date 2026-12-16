@@ -36,7 +36,7 @@ jobs:
           pyinstaller --noconfirm --clean --onefile --windowed --name NinjaDentist --collect-all PySide6 main.py
 
       - name: Upload EXE
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: NinjaDentist-Windows
           path: dist/NinjaDentist.exe
