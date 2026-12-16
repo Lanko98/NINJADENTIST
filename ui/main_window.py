@@ -1,4 +1,4 @@
-
+from ui.clinic_setup_page import ClinicSetupPage
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QFrame, QLabel,
     QPushButton, QVBoxLayout, QHBoxLayout,
