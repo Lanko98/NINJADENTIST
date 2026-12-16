@@ -1,4 +1,4 @@
-from ui.clinic_setup_page import ClinicSetupPage
+
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QFrame, QLabel,
     QPushButton, QVBoxLayout, QHBoxLayout,
@@ -12,6 +12,8 @@ from config import (
     WINDOW_MIN_WIDTH,
     WINDOW_MIN_HEIGHT
 )
+
+from ui.clinic_setup_page import ClinicSetupPage
 
 
 class MainWindow(QMainWindow):
@@ -95,7 +97,7 @@ class MainWindow(QMainWindow):
             ("laboratory", "المعامل"),
             ("crm", "متابعة المرضى CRM"),
             ("reports", "التقارير"),
-            ("settings", "الإعدادات"),
+            ("settings", "إعدادات العيادة"),
         ]
 
         for page_id, title in menu_items:
@@ -150,28 +152,25 @@ class MainWindow(QMainWindow):
 
         pages = {
             "patients": "إدارة المرضى",
-            "appointments": "إدارة المواعيد",
+            "appointments": "المواعيد",
             "medical": "الملف الطبي",
             "treatment": "خطط العلاج",
             "finance": "الحسابات والمالية",
             "insurance": "التأمين والتعاقدات",
             "inventory": "المخازن",
             "employees": "الأطباء والموظفون",
-            "laboratory": "إدارة المعامل",
+            "laboratory": "المعامل",
             "crm": "متابعة المرضى",
             "reports": "التقارير والإحصائيات",
-            "settings": "إعدادات العيادة",
         }
 
-      for page_id, title in pages.items():
+        for page_id, title in pages.items():
+            self.add_placeholder_page(page_id, title)
 
-    if page_id == "settings":
-        page = ClinicSetupPage()
-        self.stack.addWidget(page)
-        self.pages[page_id] = page
+        settings_page = ClinicSetupPage()
+        self.stack.addWidget(settings_page)
+        self.pages["settings"] = settings_page
 
-    else:
-        self.add_placeholder_page(page_id, title)
     def add_dashboard(self):
 
         page = QWidget()
@@ -312,7 +311,9 @@ class MainWindow(QMainWindow):
             "laboratory": "المعامل",
             "crm": "متابعة المرضى",
             "reports": "التقارير",
-            "settings": "الإعدادات",
+            "settings": "إعدادات العيادة",
         }
 
-        self.page_title.setText(titles.get(page_id, ""))
+        self.page_title.setText(
+            titles.get(page_id, "")
+        )
