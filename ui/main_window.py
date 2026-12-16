@@ -160,12 +160,18 @@ class MainWindow(QMainWindow):
             "laboratory": "إدارة المعامل",
             "crm": "متابعة المرضى",
             "reports": "التقارير والإحصائيات",
-            "settings": "إعدادات البرنامج",
+            "settings": "إعدادات العيادة",
         }
 
-        for page_id, title in pages.items():
-            self.add_placeholder_page(page_id, title)
+      for page_id, title in pages.items():
 
+    if page_id == "settings":
+        page = ClinicSetupPage()
+        self.stack.addWidget(page)
+        self.pages[page_id] = page
+
+    else:
+        self.add_placeholder_page(page_id, title)
     def add_dashboard(self):
 
         page = QWidget()
