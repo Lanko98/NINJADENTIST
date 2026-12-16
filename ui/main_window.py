@@ -1,4 +1,4 @@
-
+from ui.patients_page import PatientsPage
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QFrame, QLabel,
     QPushButton, QVBoxLayout, QHBoxLayout,
