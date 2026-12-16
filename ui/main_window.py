@@ -1,0 +1,312 @@
+
+from PySide6.QtWidgets import (
+    QMainWindow, QWidget, QFrame, QLabel,
+    QPushButton, QVBoxLayout, QHBoxLayout,
+    QStackedWidget, QGridLayout, QSizePolicy
+)
+from PySide6.QtCore import Qt
+
+from config import (
+    APP_NAME,
+    APP_VERSION,
+    WINDOW_MIN_WIDTH,
+    WINDOW_MIN_HEIGHT
+)
+
+
+class MainWindow(QMainWindow):
+
+    def __init__(self):
+        super().__init__()
+
+        self.setWindowTitle(APP_NAME)
+        self.setMinimumSize(
+            WINDOW_MIN_WIDTH,
+            WINDOW_MIN_HEIGHT
+        )
+
+        self.setLayoutDirection(Qt.RightToLeft)
+
+        self.pages = {}
+        self.nav_buttons = {}
+
+        self.build_interface()
+        self.show_page("dashboard")
+
+    def build_interface(self):
+
+        central = QWidget()
+        self.setCentralWidget(central)
+
+        main_layout = QHBoxLayout(central)
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setSpacing(0)
+
+        self.sidebar = self.create_sidebar()
+        main_layout.addWidget(self.sidebar)
+
+        content_area = QWidget()
+        content_layout = QVBoxLayout(content_area)
+        content_layout.setContentsMargins(0, 0, 0, 0)
+        content_layout.setSpacing(0)
+
+        self.topbar = self.create_topbar()
+        content_layout.addWidget(self.topbar)
+
+        self.stack = QStackedWidget()
+        content_layout.addWidget(self.stack)
+
+        self.create_pages()
+
+        main_layout.addWidget(content_area, 1)
+
+    def create_sidebar(self):
+
+        sidebar = QFrame()
+        sidebar.setObjectName("Sidebar")
+        sidebar.setFixedWidth(245)
+
+        layout = QVBoxLayout(sidebar)
+        layout.setContentsMargins(12, 22, 12, 15)
+        layout.setSpacing(7)
+
+        brand = QLabel("NINJA DENTIST")
+        brand.setObjectName("Brand")
+        brand.setAlignment(Qt.AlignCenter)
+
+        subtitle = QLabel("CLINIC MANAGEMENT")
+        subtitle.setObjectName("BrandSubtitle")
+        subtitle.setAlignment(Qt.AlignCenter)
+
+        layout.addWidget(brand)
+        layout.addWidget(subtitle)
+        layout.addSpacing(28)
+
+        menu_items = [
+            ("dashboard", "الرئيسية"),
+            ("patients", "إدارة المرضى"),
+            ("appointments", "المواعيد"),
+            ("medical", "الملف الطبي"),
+            ("treatment", "خطط العلاج"),
+            ("finance", "الحسابات والمالية"),
+            ("insurance", "التأمين والتعاقدات"),
+            ("inventory", "المخازن"),
+            ("employees", "الأطباء والموظفون"),
+            ("laboratory", "المعامل"),
+            ("crm", "متابعة المرضى CRM"),
+            ("reports", "التقارير"),
+            ("settings", "الإعدادات"),
+        ]
+
+        for page_id, title in menu_items:
+
+            button = QPushButton(title)
+            button.setObjectName("NavButton")
+            button.setCheckable(True)
+            button.setMinimumHeight(43)
+
+            button.clicked.connect(
+                lambda checked=False, p=page_id:
+                self.show_page(p)
+            )
+
+            self.nav_buttons[page_id] = button
+            layout.addWidget(button)
+
+        layout.addStretch()
+
+        version = QLabel(f"Version {APP_VERSION}")
+        version.setObjectName("BrandSubtitle")
+        version.setAlignment(Qt.AlignCenter)
+
+        layout.addWidget(version)
+
+        return sidebar
+
+    def create_topbar(self):
+
+        topbar = QFrame()
+        topbar.setObjectName("TopBar")
+        topbar.setMinimumHeight(65)
+
+        layout = QHBoxLayout(topbar)
+        layout.setContentsMargins(25, 10, 25, 10)
+
+        self.page_title = QLabel("الرئيسية")
+        self.page_title.setObjectName("PageTitle")
+
+        clinic_name = QLabel("عيادتي")
+        clinic_name.setObjectName("Muted")
+
+        layout.addWidget(self.page_title)
+        layout.addStretch()
+        layout.addWidget(clinic_name)
+
+        return topbar
+
+    def create_pages(self):
+
+        self.add_dashboard()
+
+        pages = {
+            "patients": "إدارة المرضى",
+            "appointments": "إدارة المواعيد",
+            "medical": "الملف الطبي",
+            "treatment": "خطط العلاج",
+            "finance": "الحسابات والمالية",
+            "insurance": "التأمين والتعاقدات",
+            "inventory": "المخازن",
+            "employees": "الأطباء والموظفون",
+            "laboratory": "إدارة المعامل",
+            "crm": "متابعة المرضى",
+            "reports": "التقارير والإحصائيات",
+            "settings": "إعدادات البرنامج",
+        }
+
+        for page_id, title in pages.items():
+            self.add_placeholder_page(page_id, title)
+
+    def add_dashboard(self):
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(25, 25, 25, 25)
+        layout.setSpacing(20)
+
+        welcome = QLabel("مرحباً بك في Ninja Dentist")
+        welcome.setObjectName("PageTitle")
+
+        description = QLabel(
+            "نظام الإدارة المتكامل لعيادات ومراكز الأسنان"
+        )
+        description.setObjectName("Muted")
+
+        layout.addWidget(welcome)
+        layout.addWidget(description)
+
+        stats_layout = QGridLayout()
+        stats_layout.setSpacing(15)
+
+        cards = [
+            ("إجمالي المرضى", "0"),
+            ("مواعيد اليوم", "0"),
+            ("إيرادات اليوم", "0.00"),
+            ("خطط علاج نشطة", "0"),
+        ]
+
+        for index, (title, value) in enumerate(cards):
+
+            card = QFrame()
+            card.setObjectName("StatCard")
+            card.setMinimumHeight(125)
+            card.setSizePolicy(
+                QSizePolicy.Expanding,
+                QSizePolicy.Fixed
+            )
+
+            card_layout = QVBoxLayout(card)
+            card_layout.setContentsMargins(18, 18, 18, 18)
+
+            title_label = QLabel(title)
+            title_label.setObjectName("StatTitle")
+
+            value_label = QLabel(value)
+            value_label.setObjectName("StatValue")
+
+            card_layout.addWidget(title_label)
+            card_layout.addWidget(value_label)
+            card_layout.addStretch()
+
+            stats_layout.addWidget(
+                card,
+                index // 2,
+                index % 2
+            )
+
+        layout.addLayout(stats_layout)
+
+        activity_card = QFrame()
+        activity_card.setObjectName("ContentCard")
+
+        activity_layout = QVBoxLayout(activity_card)
+        activity_layout.setContentsMargins(20, 20, 20, 20)
+
+        section_title = QLabel("النشاط اليومي")
+        section_title.setObjectName("SectionTitle")
+
+        activity_text = QLabel(
+            "سيظهر هنا ملخص المواعيد والعمليات اليومية "
+            "بعد تفعيل وحدات البرنامج."
+        )
+        activity_text.setObjectName("Placeholder")
+        activity_text.setWordWrap(True)
+
+        activity_layout.addWidget(section_title)
+        activity_layout.addSpacing(12)
+        activity_layout.addWidget(activity_text)
+
+        layout.addWidget(activity_card)
+        layout.addStretch()
+
+        self.stack.addWidget(page)
+        self.pages["dashboard"] = page
+
+    def add_placeholder_page(self, page_id, title):
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(30, 30, 30, 30)
+
+        heading = QLabel(title)
+        heading.setObjectName("PageTitle")
+
+        message = QLabel(
+            "هذه الوحدة قيد التطوير.\n"
+            "سيتم إضافة وظائفها في المرحلة المخصصة لها."
+        )
+        message.setObjectName("Placeholder")
+        message.setAlignment(Qt.AlignCenter)
+        message.setWordWrap(True)
+
+        content_card = QFrame()
+        content_card.setObjectName("ContentCard")
+
+        card_layout = QVBoxLayout(content_card)
+        card_layout.addStretch()
+        card_layout.addWidget(message)
+        card_layout.addStretch()
+
+        layout.addWidget(heading)
+        layout.addSpacing(20)
+        layout.addWidget(content_card, 1)
+
+        self.stack.addWidget(page)
+        self.pages[page_id] = page
+
+    def show_page(self, page_id):
+
+        if page_id not in self.pages:
+            return
+
+        self.stack.setCurrentWidget(self.pages[page_id])
+
+        for key, button in self.nav_buttons.items():
+            button.setChecked(key == page_id)
+
+        titles = {
+            "dashboard": "الرئيسية",
+            "patients": "إدارة المرضى",
+            "appointments": "المواعيد",
+            "medical": "الملف الطبي",
+            "treatment": "خطط العلاج",
+            "finance": "الحسابات والمالية",
+            "insurance": "التأمين والتعاقدات",
+            "inventory": "المخازن",
+            "employees": "الأطباء والموظفون",
+            "laboratory": "المعامل",
+            "crm": "متابعة المرضى",
+            "reports": "التقارير",
+            "settings": "الإعدادات",
+        }
+
+        self.page_title.setText(titles.get(page_id, ""))
