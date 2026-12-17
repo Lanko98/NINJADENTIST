@@ -1,3 +1,4 @@
+
 from PySide6.QtWidgets import (
     QMainWindow,
     QWidget,
@@ -22,6 +23,7 @@ from config import (
 from ui.clinic_setup_page import ClinicSetupPage
 from ui.patients_page import PatientsPage
 from ui.medical_records_page import MedicalRecordsPage
+from ui.clinical_visits_page import ClinicalVisitsPage
 
 
 class MainWindow(QMainWindow):
@@ -30,7 +32,6 @@ class MainWindow(QMainWindow):
         super().__init__()
 
         self.setWindowTitle(APP_NAME)
-
         self.setMinimumSize(
             WINDOW_MIN_WIDTH,
             WINDOW_MIN_HEIGHT
@@ -107,6 +108,7 @@ class MainWindow(QMainWindow):
             ("patients", "إدارة المرضى"),
             ("appointments", "المواعيد"),
             ("medical", "الملف الطبي"),
+            ("clinical_visits", "الزيارات الإكلينيكية"),
             ("treatment", "خطط العلاج"),
             ("finance", "الحسابات والمالية"),
             ("insurance", "التأمين والتعاقدات"),
@@ -174,10 +176,8 @@ class MainWindow(QMainWindow):
 
     def create_pages(self):
 
-        # Dashboard
         self.add_dashboard()
 
-        # Placeholder Pages
         placeholder_pages = {
             "appointments": "إدارة المواعيد",
             "treatment": "خطط العلاج",
@@ -202,6 +202,11 @@ class MainWindow(QMainWindow):
         medical_page = MedicalRecordsPage()
         self.stack.addWidget(medical_page)
         self.pages["medical"] = medical_page
+
+        # Clinical Visits Page
+        visits_page = ClinicalVisitsPage()
+        self.stack.addWidget(visits_page)
+        self.pages["clinical_visits"] = visits_page
 
         # Clinic Settings Page
         settings_page = ClinicSetupPage()
@@ -362,6 +367,7 @@ class MainWindow(QMainWindow):
             "patients": "إدارة المرضى",
             "appointments": "المواعيد",
             "medical": "الملف الطبي",
+            "clinical_visits": "الزيارات الإكلينيكية",
             "treatment": "خطط العلاج",
             "finance": "الحسابات والمالية",
             "insurance": "التأمين والتعاقدات",
