@@ -1,7 +1,7 @@
-
 import sys
-
+import traceback
 from pathlib import Path
+from datetime import datetime
 
 from PySide6.QtWidgets import (
     QApplication,
@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import (
     Qt,
     QLockFile,
+    QRect,
 )
 
 from PySide6.QtGui import (
@@ -31,9 +32,42 @@ from ui.main_window import MainWindow
 from ui.styles import APP_STYLE
 
 
-# =====================================
-# CREATE STARTUP SCREEN
-# =====================================
+# -----------------------------------------
+# Error Logging
+# -----------------------------------------
+
+def write_error_log(stage, error_details):
+
+    try:
+        data_dir = Path(get_data_directory())
+        data_dir.mkdir(parents=True, exist_ok=True)
+
+        log_file = data_dir / "startup_error.log"
+
+        with open(log_file, "a", encoding="utf-8") as file:
+
+            file.write("\n")
+            file.write("=" * 60)
+            file.write("\n")
+
+            file.write(
+                f"Date: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
+            )
+
+            file.write(f"Stage: {stage}\n")
+            file.write("\n")
+            file.write(error_details)
+            file.write("\n")
+
+        return str(log_file)
+
+    except Exception:
+        return "تعذر إنشاء ملف سجل الأخطاء."
+
+
+# -----------------------------------------
+# Splash Screen
+# -----------------------------------------
 
 def create_splash_screen():
 
@@ -41,73 +75,111 @@ def create_splash_screen():
     pixmap.fill(QColor("#172B46"))
 
     painter = QPainter(pixmap)
-    painter.setRenderHint(QPainter.Antialiasing)
 
-    gradient = QLinearGradient(0, 0, 560, 320)
-    gradient.setColorAt(0, QColor("#172B46"))
-    gradient.setColorAt(1, QColor("#244765"))
-
-    painter.fillRect(pixmap.rect(), gradient)
-
-    # Main brand
-
-    painter.setPen(QColor("#FFFFFF"))
-    painter.setFont(
-        QFont("Segoe UI", 27, QFont.Bold)
+    painter.setRenderHint(
+        QPainter.RenderHint.Antialiasing
     )
 
+    gradient = QLinearGradient(
+        0.0, 0.0, 560.0, 320.0
+    )
+
+    gradient.setColorAt(
+        0.0,
+        QColor("#172B46")
+    )
+
+    gradient.setColorAt(
+        1.0,
+        QColor("#244765")
+    )
+
+    painter.fillRect(
+        pixmap.rect(),
+        gradient
+    )
+
+    # Main title
+
+    title_font = QFont("Segoe UI", 27)
+    title_font.setBold(True)
+
+    painter.setFont(title_font)
+    painter.setPen(QColor("#FFFFFF"))
+
     painter.drawText(
-        0, 95, 560, 55,
-        Qt.AlignCenter,
+        QRect(0, 65, 560, 65),
+        Qt.AlignmentFlag.AlignCenter,
         "NINJA DENTIST"
     )
 
-    # Brand accent line
+    # Decorative line
 
-    painter.setPen(QColor("#36B4B0"))
+    painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(QColor("#36B4B0"))
 
     painter.drawRoundedRect(
-        220, 165, 120, 4, 2, 2
+        QRect(220, 150, 120, 4),
+        2.0,
+        2.0
     )
 
     # Subtitle
 
+    subtitle_font = QFont("Segoe UI", 11)
+
+    painter.setFont(subtitle_font)
     painter.setPen(QColor("#C7D8E8"))
-    painter.setFont(
-        QFont("Segoe UI", 11)
-    )
 
     painter.drawText(
-        0, 185, 560, 35,
-        Qt.AlignCenter,
+        QRect(0, 165, 560, 45),
+        Qt.AlignmentFlag.AlignCenter,
         "CLINIC MANAGEMENT SYSTEM"
     )
 
     # Footer
 
+    footer_font = QFont("Segoe UI", 9)
+
+    painter.setFont(footer_font)
     painter.setPen(QColor("#AFC3D8"))
-    painter.setFont(
-        QFont("Segoe UI", 9)
-    )
 
     painter.drawText(
-        0, 280, 560, 22,
-        Qt.AlignCenter,
+        QRect(0, 265, 560, 30),
+        Qt.AlignmentFlag.AlignCenter,
         "Professional Dental Practice Management"
     )
 
     painter.end()
 
     splash = QSplashScreen(pixmap)
-    splash.setWindowFlag(Qt.WindowStaysOnTopHint)
+
+    splash.setWindowFlag(
+        Qt.WindowType.WindowStaysOnTopHint
+    )
 
     return splash
 
 
-# =====================================
-# START APPLICATION
-# =====================================
+# -----------------------------------------
+# Update Splash Message
+# -----------------------------------------
+
+def update_splash(splash, message):
+
+    splash.showMessage(
+        message,
+        Qt.AlignmentFlag.AlignBottom
+        | Qt.AlignmentFlag.AlignHCenter,
+        QColor("#FFFFFF")
+    )
+
+    QApplication.processEvents()
+
+
+# -----------------------------------------
+# Main Application
+# -----------------------------------------
 
 def main():
 
@@ -116,97 +188,160 @@ def main():
     app.setApplicationName("Ninja Dentist")
     app.setOrganizationName("Ninja Dentist")
 
-    app.setLayoutDirection(Qt.RightToLeft)
+    app.setLayoutDirection(
+        Qt.LayoutDirection.RightToLeft
+    )
+
     app.setStyleSheet(APP_STYLE)
 
-    # =================================
-    # SINGLE INSTANCE PROTECTION
-    # =================================
+    instance_lock = None
+    splash = None
+    window = None
 
-    lock_path = get_data_directory() / "ninja_dentist.lock"
-
-    instance_lock = QLockFile(str(lock_path))
-
-    # Do not remove a lock just because startup takes time.
-    instance_lock.setStaleLockTime(0)
-
-    if not instance_lock.tryLock(100):
-
-        QMessageBox.information(
-            None,
-            "Ninja Dentist",
-            "توجد نسخة من Ninja Dentist قيد التشغيل بالفعل.\n\n"
-            "يرجى استخدام النافذة المفتوحة."
-        )
-
-        return 0
-
-    # =================================
-    # SHOW SPLASH SCREEN
-    # =================================
-
-    splash = create_splash_screen()
-
-    splash.show()
-
-    app.processEvents()
+    current_stage = "بدء تشغيل البرنامج"
 
     try:
 
-        # Database initialization
+        # ---------------------------------
+        # Stage 1: Prepare Data Directory
+        # ---------------------------------
 
-        splash.showMessage(
-            "جاري تجهيز قاعدة البيانات...",
-            Qt.AlignBottom | Qt.AlignHCenter,
-            QColor("#FFFFFF")
+        current_stage = "تجهيز مجلد بيانات البرنامج"
+
+        data_directory = Path(get_data_directory())
+
+        data_directory.mkdir(
+            parents=True,
+            exist_ok=True
         )
 
+        # ---------------------------------
+        # Stage 2: Single Instance Lock
+        # ---------------------------------
+
+        current_stage = "التحقق من تشغيل نسخة أخرى"
+
+        lock_path = (
+            data_directory / "ninja_dentist.lock"
+        )
+
+        instance_lock = QLockFile(str(lock_path))
+
+        instance_lock.setStaleLockTime(0)
+
+        if not instance_lock.tryLock(100):
+
+            QMessageBox.information(
+                None,
+                "Ninja Dentist",
+                "توجد نسخة من Ninja Dentist قيد التشغيل بالفعل.\n\n"
+                "يرجى استخدام النافذة المفتوحة."
+            )
+
+            return 0
+
+        # ---------------------------------
+        # Stage 3: Show Splash Screen
+        # ---------------------------------
+
+        current_stage = "عرض شاشة البداية"
+
+        splash = create_splash_screen()
+
+        splash.show()
+
         app.processEvents()
+
+        # ---------------------------------
+        # Stage 4: Initialize Database
+        # ---------------------------------
+
+        current_stage = "تهيئة قاعدة البيانات"
+
+        update_splash(
+            splash,
+            "جاري تجهيز قاعدة البيانات..."
+        )
 
         initialize_database()
 
-        # Load application interface
-
-        splash.showMessage(
-            "جاري تحميل واجهة البرنامج...",
-            Qt.AlignBottom | Qt.AlignHCenter,
-            QColor("#FFFFFF")
+        update_splash(
+            splash,
+            "تم تجهيز قاعدة البيانات بنجاح"
         )
 
-        app.processEvents()
+        # ---------------------------------
+        # Stage 5: Create Main Window
+        # ---------------------------------
+
+        current_stage = "إنشاء الواجهة الرئيسية"
+
+        update_splash(
+            splash,
+            "جاري إنشاء الواجهة الرئيسية..."
+        )
 
         window = MainWindow()
 
-        # Show main window
+        # ---------------------------------
+        # Stage 6: Show Main Window
+        # ---------------------------------
+
+        current_stage = "عرض الواجهة الرئيسية"
 
         window.show()
 
         splash.finish(window)
 
-        # Release lock when application exits
+        # ---------------------------------
+        # Stage 7: Start Event Loop
+        # ---------------------------------
+
+        current_stage = "تشغيل البرنامج"
 
         app.aboutToQuit.connect(
-            instance_lock.unlock
+            lambda: instance_lock.unlock()
         )
 
         return app.exec()
 
-    except Exception as error:
+    except Exception:
 
-        splash.close()
+        error_details = traceback.format_exc()
 
-        instance_lock.unlock()
+        log_location = write_error_log(
+            current_stage,
+            error_details
+        )
+
+        if splash is not None:
+            splash.close()
+
+        if instance_lock is not None:
+            instance_lock.unlock()
 
         QMessageBox.critical(
             None,
-            "خطأ أثناء تشغيل البرنامج",
-            "تعذر تشغيل Ninja Dentist.\n\n"
-            f"تفاصيل الخطأ:\n{error}"
+            "تعذر تشغيل Ninja Dentist",
+
+            "حدث خطأ أثناء تشغيل البرنامج.\n\n"
+
+            f"مرحلة الخطأ:\n{current_stage}\n\n"
+
+            "تفاصيل الخطأ:\n"
+            f"{error_details}\n\n"
+
+            "تم حفظ سجل الأخطاء في:\n"
+            f"{log_location}"
         )
 
         return 1
 
 
-if __name__ == "__main__":
-    sys.exit(main())
+# -----------------------------------------
+# Application Entry Point
+# -----------------------------------------
 
+if __name__ == "__main__":
+
+    sys.exit(main())
