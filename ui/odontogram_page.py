@@ -15,6 +15,8 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QHeaderView,
     QSplitter,
+    QScrollArea,
+    QSizePolicy,
 )
 
 from PySide6.QtCore import Qt
@@ -52,7 +54,29 @@ class OdontogramPage(QWidget):
 
     def build_interface(self):
 
-        main_layout = QVBoxLayout(self)
+        page_layout = QVBoxLayout(self)
+        page_layout.setContentsMargins(0, 0, 0, 0)
+        page_layout.setSpacing(0)
+
+        # الصفحة بالكامل قابلة للتمرير
+        self.page_scroll = QScrollArea()
+        self.page_scroll.setWidgetResizable(True)
+        self.page_scroll.setFrameShape(QFrame.NoFrame)
+        self.page_scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarAsNeeded
+        )
+        self.page_scroll.setVerticalScrollBarPolicy(
+            Qt.ScrollBarAsNeeded
+        )
+
+        self.content_widget = QWidget()
+        self.content_widget.setMinimumWidth(880)
+        self.content_widget.setSizePolicy(
+            QSizePolicy.Expanding,
+            QSizePolicy.Minimum
+        )
+
+        main_layout = QVBoxLayout(self.content_widget)
         main_layout.setContentsMargins(15, 15, 15, 15)
         main_layout.setSpacing(10)
 
@@ -68,18 +92,25 @@ class OdontogramPage(QWidget):
         main_layout.addWidget(heading)
         main_layout.addWidget(description)
 
-        # Patient selection
+        # ==================================
+        # PATIENT SELECTION
+        # ==================================
 
         patient_card = QFrame()
         patient_card.setObjectName("ContentCard")
 
         patient_layout = QHBoxLayout(patient_card)
         patient_layout.setContentsMargins(12, 10, 12, 10)
+        patient_layout.setSpacing(10)
 
         patient_label = QLabel("المريض:")
 
         self.patient_combo = QComboBox()
         self.patient_combo.setMinimumHeight(40)
+        self.patient_combo.setSizePolicy(
+            QSizePolicy.Expanding,
+            QSizePolicy.Fixed
+        )
 
         self.patient_combo.currentIndexChanged.connect(
             self.on_patient_changed
@@ -90,13 +121,17 @@ class OdontogramPage(QWidget):
 
         main_layout.addWidget(patient_card)
 
-        # Dentition selector
+        # ==================================
+        # DENTITION SELECTOR
+        # ==================================
 
         dentition_layout = QHBoxLayout()
+        dentition_layout.setSpacing(10)
 
         dentition_label = QLabel("نوع الأسنان:")
 
         self.dentition_combo = QComboBox()
+        self.dentition_combo.setMinimumHeight(36)
 
         self.dentition_combo.addItem(
             "الأسنان الدائمة",
@@ -118,19 +153,36 @@ class OdontogramPage(QWidget):
 
         main_layout.addLayout(dentition_layout)
 
-        # Main splitter
+        # ==================================
+        # MAIN SPLITTER
+        # ==================================
 
         splitter = QSplitter(Qt.Horizontal)
+        splitter.setChildrenCollapsible(False)
+        splitter.setMinimumHeight(380)
 
-        # Odontogram drawing
+        # ==================================
+        # ODONTOGRAM DRAWING
+        # ==================================
 
         chart_card = QFrame()
         chart_card.setObjectName("ContentCard")
+        chart_card.setMinimumWidth(560)
+        chart_card.setSizePolicy(
+            QSizePolicy.Expanding,
+            QSizePolicy.Expanding
+        )
 
         chart_layout = QVBoxLayout(chart_card)
         chart_layout.setContentsMargins(8, 8, 8, 8)
+        chart_layout.setSpacing(0)
 
         self.odontogram = OdontogramWidget()
+        self.odontogram.setMinimumSize(540, 340)
+        self.odontogram.setSizePolicy(
+            QSizePolicy.Expanding,
+            QSizePolicy.Expanding
+        )
 
         self.odontogram.tooth_selected.connect(
             self.on_tooth_selected
@@ -142,14 +194,21 @@ class OdontogramPage(QWidget):
 
         chart_layout.addWidget(self.odontogram)
 
-        # Clinical controls
+        # ==================================
+        # CLINICAL CONTROLS
+        # ==================================
 
         controls_card = QFrame()
         controls_card.setObjectName("ContentCard")
+        controls_card.setMinimumWidth(300)
+        controls_card.setSizePolicy(
+            QSizePolicy.Preferred,
+            QSizePolicy.Expanding
+        )
 
         controls_layout = QVBoxLayout(controls_card)
         controls_layout.setContentsMargins(15, 15, 15, 15)
-        controls_layout.setSpacing(12)
+        controls_layout.setSpacing(10)
 
         controls_title = QLabel("التسجيل الإكلينيكي")
         controls_title.setObjectName("SectionTitle")
@@ -159,20 +218,25 @@ class OdontogramPage(QWidget):
         self.selected_tooth_label = QLabel(
             "السن المحدد: 11"
         )
-
         self.selected_tooth_label.setObjectName("PageTitle")
 
         controls_layout.addWidget(
             self.selected_tooth_label
         )
 
-        # Form
+        # ==================================
+        # FORM
+        # ==================================
 
         form = QFormLayout()
         form.setSpacing(12)
         form.setLabelAlignment(Qt.AlignRight)
+        form.setFieldGrowthPolicy(
+            QFormLayout.AllNonFixedFieldsGrow
+        )
 
         self.surface_combo = QComboBox()
+        self.surface_combo.setMinimumHeight(36)
 
         self.surface_combo.addItem(
             "السن بالكامل",
@@ -214,6 +278,7 @@ class OdontogramPage(QWidget):
         )
 
         self.condition_combo = QComboBox()
+        self.condition_combo.setMinimumHeight(36)
 
         for code, title in self.CONDITIONS.items():
             self.condition_combo.addItem(title, code)
@@ -224,7 +289,7 @@ class OdontogramPage(QWidget):
         )
 
         self.dentist_name = QLineEdit()
-
+        self.dentist_name.setMinimumHeight(36)
         self.dentist_name.setPlaceholderText(
             "اسم الطبيب المعالج"
         )
@@ -242,19 +307,17 @@ class OdontogramPage(QWidget):
         controls_layout.addWidget(notes_title)
 
         self.notes = QTextEdit()
-
+        self.notes.setMinimumHeight(90)
+        self.notes.setMaximumHeight(130)
         self.notes.setPlaceholderText(
             "اكتب تفاصيل التشخيص أو حالة السطح..."
         )
-
-        self.notes.setMinimumHeight(90)
 
         controls_layout.addWidget(self.notes)
 
         self.save_button = QPushButton(
             "حفظ الحالة الإكلينيكية"
         )
-
         self.save_button.setMinimumHeight(42)
 
         self.save_button.clicked.connect(
@@ -266,13 +329,13 @@ class OdontogramPage(QWidget):
         self.clear_button = QPushButton(
             "إعادة تعيين الحقول"
         )
+        self.clear_button.setMinimumHeight(38)
 
         self.clear_button.clicked.connect(
             self.clear_form
         )
 
         controls_layout.addWidget(self.clear_button)
-
         controls_layout.addStretch()
 
         splitter.addWidget(chart_card)
@@ -281,23 +344,25 @@ class OdontogramPage(QWidget):
         splitter.setStretchFactor(0, 7)
         splitter.setStretchFactor(1, 3)
 
-        main_layout.addWidget(splitter, 1)
+        splitter.setSizes([650, 330])
 
-        # History table
+        main_layout.addWidget(splitter)
+
+        # ==================================
+        # HISTORY TABLE
+        # ==================================
 
         history_card = QFrame()
         history_card.setObjectName("ContentCard")
+        history_card.setMinimumHeight(190)
 
         history_layout = QVBoxLayout(history_card)
-
-        history_layout.setContentsMargins(
-            12, 10, 12, 10
-        )
+        history_layout.setContentsMargins(12, 10, 12, 10)
+        history_layout.setSpacing(8)
 
         history_title = QLabel(
             "سجل التغييرات الأخيرة"
         )
-
         history_title.setObjectName("SectionTitle")
 
         history_layout.addWidget(history_title)
@@ -317,7 +382,15 @@ class OdontogramPage(QWidget):
             QTableWidget.NoEditTriggers
         )
 
-        self.history_table.setMaximumHeight(155)
+        self.history_table.setSelectionBehavior(
+            QTableWidget.SelectRows
+        )
+
+        self.history_table.setAlternatingRowColors(True)
+        self.history_table.setMinimumHeight(125)
+        self.history_table.setMaximumHeight(180)
+
+        self.history_table.verticalHeader().setVisible(False)
 
         self.history_table.horizontalHeader().setSectionResizeMode(
             QHeaderView.Stretch
@@ -327,13 +400,21 @@ class OdontogramPage(QWidget):
 
         main_layout.addWidget(history_card)
 
+        # ==================================
+        # STATUS
+        # ==================================
+
         self.status_label = QLabel(
             "اختر مريضاً لعرض مخطط أسنانه."
         )
-
         self.status_label.setObjectName("Muted")
 
         main_layout.addWidget(self.status_label)
+
+        main_layout.addStretch()
+
+        self.page_scroll.setWidget(self.content_widget)
+        page_layout.addWidget(self.page_scroll)
 
     # ==================================
     # PATIENTS
@@ -414,9 +495,7 @@ class OdontogramPage(QWidget):
         self.current_surface = "O"
 
         self.surface_combo.blockSignals(True)
-
         self.surface_combo.setCurrentIndex(5)
-
         self.surface_combo.blockSignals(False)
 
         if self.current_patient_id:
@@ -431,6 +510,17 @@ class OdontogramPage(QWidget):
     def on_tooth_selected(self, tooth):
 
         self.current_tooth = str(tooth)
+        self.current_surface = "O"
+
+        # عند اختيار سن جديد نبدأ بالسطح الإطباقي
+        self.surface_combo.blockSignals(True)
+
+        surface_index = self.surface_combo.findData("O")
+
+        if surface_index >= 0:
+            self.surface_combo.setCurrentIndex(surface_index)
+
+        self.surface_combo.blockSignals(False)
 
         self.update_selected_tooth()
         self.load_selected_record()
@@ -613,7 +703,7 @@ class OdontogramPage(QWidget):
             with get_connection() as connection:
 
                 old_record = connection.execute("""
-                    SELECT condition, notes
+                    SELECT condition, notes, dentist_name
                     FROM odontogram_records
                     WHERE patient_id = ?
                     AND dentition = ?
@@ -636,10 +726,16 @@ class OdontogramPage(QWidget):
                     if old_record else None
                 )
 
+                old_dentist = (
+                    old_record["dentist_name"]
+                    if old_record else None
+                )
+
                 if (
                     old_record
                     and old_condition == condition
                     and (old_notes or "") == notes
+                    and (old_dentist or "") == dentist
                 ):
 
                     QMessageBox.information(
@@ -805,7 +901,6 @@ class OdontogramPage(QWidget):
             for column, value in enumerate(values):
 
                 item = QTableWidgetItem(str(value))
-
                 item.setTextAlignment(Qt.AlignCenter)
 
                 self.history_table.setItem(
