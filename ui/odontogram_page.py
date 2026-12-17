@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QSplitter,
 )
+
 from PySide6.QtCore import Qt
 
 from database.db import get_connection
@@ -79,6 +80,7 @@ class OdontogramPage(QWidget):
 
         self.patient_combo = QComboBox()
         self.patient_combo.setMinimumHeight(40)
+
         self.patient_combo.currentIndexChanged.connect(
             self.on_patient_changed
         )
@@ -95,10 +97,12 @@ class OdontogramPage(QWidget):
         dentition_label = QLabel("نوع الأسنان:")
 
         self.dentition_combo = QComboBox()
+
         self.dentition_combo.addItem(
             "الأسنان الدائمة",
             "permanent"
         )
+
         self.dentition_combo.addItem(
             "الأسنان اللبنية",
             "primary"
@@ -155,6 +159,7 @@ class OdontogramPage(QWidget):
         self.selected_tooth_label = QLabel(
             "السن المحدد: 11"
         )
+
         self.selected_tooth_label.setObjectName("PageTitle")
 
         controls_layout.addWidget(
@@ -219,6 +224,7 @@ class OdontogramPage(QWidget):
         )
 
         self.dentist_name = QLineEdit()
+
         self.dentist_name.setPlaceholderText(
             "اسم الطبيب المعالج"
         )
@@ -236,9 +242,11 @@ class OdontogramPage(QWidget):
         controls_layout.addWidget(notes_title)
 
         self.notes = QTextEdit()
+
         self.notes.setPlaceholderText(
             "اكتب تفاصيل التشخيص أو حالة السطح..."
         )
+
         self.notes.setMinimumHeight(90)
 
         controls_layout.addWidget(self.notes)
@@ -246,7 +254,9 @@ class OdontogramPage(QWidget):
         self.save_button = QPushButton(
             "حفظ الحالة الإكلينيكية"
         )
+
         self.save_button.setMinimumHeight(42)
+
         self.save_button.clicked.connect(
             self.save_record
         )
@@ -256,6 +266,7 @@ class OdontogramPage(QWidget):
         self.clear_button = QPushButton(
             "إعادة تعيين الحقول"
         )
+
         self.clear_button.clicked.connect(
             self.clear_form
         )
@@ -278,11 +289,15 @@ class OdontogramPage(QWidget):
         history_card.setObjectName("ContentCard")
 
         history_layout = QVBoxLayout(history_card)
-        history_layout.setContentsMargins(12, 10, 12, 10)
+
+        history_layout.setContentsMargins(
+            12, 10, 12, 10
+        )
 
         history_title = QLabel(
             "سجل التغييرات الأخيرة"
         )
+
         history_title.setObjectName("SectionTitle")
 
         history_layout.addWidget(history_title)
@@ -315,6 +330,7 @@ class OdontogramPage(QWidget):
         self.status_label = QLabel(
             "اختر مريضاً لعرض مخطط أسنانه."
         )
+
         self.status_label.setObjectName("Muted")
 
         main_layout.addWidget(self.status_label)
@@ -326,7 +342,6 @@ class OdontogramPage(QWidget):
     def load_patients(self):
 
         self.patient_combo.blockSignals(True)
-
         self.patient_combo.clear()
 
         with get_connection() as connection:
@@ -355,6 +370,7 @@ class OdontogramPage(QWidget):
         else:
 
             self.current_patient_id = None
+
             self.status_label.setText(
                 "لا توجد ملفات مرضى نشطة."
             )
@@ -398,7 +414,9 @@ class OdontogramPage(QWidget):
         self.current_surface = "O"
 
         self.surface_combo.blockSignals(True)
+
         self.surface_combo.setCurrentIndex(5)
+
         self.surface_combo.blockSignals(False)
 
         if self.current_patient_id:
@@ -422,12 +440,16 @@ class OdontogramPage(QWidget):
         self.current_tooth = str(tooth)
         self.current_surface = surface
 
-        surface_index = self.surface_combo.findData(surface)
+        surface_index = self.surface_combo.findData(
+            surface
+        )
 
         self.surface_combo.blockSignals(True)
 
         if surface_index >= 0:
-            self.surface_combo.setCurrentIndex(surface_index)
+            self.surface_combo.setCurrentIndex(
+                surface_index
+            )
 
         self.surface_combo.blockSignals(False)
 
@@ -446,7 +468,6 @@ class OdontogramPage(QWidget):
         if surface != "TOOTH":
 
             self.odontogram.selected_surface = surface
-
             self.odontogram.update()
 
         self.load_selected_record()
@@ -539,6 +560,7 @@ class OdontogramPage(QWidget):
             self.condition_combo.setCurrentIndex(0)
             self.notes.clear()
             self.dentist_name.clear()
+
             return
 
         condition_index = self.condition_combo.findData(
@@ -546,6 +568,7 @@ class OdontogramPage(QWidget):
         )
 
         if condition_index >= 0:
+
             self.condition_combo.setCurrentIndex(
                 condition_index
             )
@@ -571,6 +594,7 @@ class OdontogramPage(QWidget):
                 "تنبيه",
                 "يجب اختيار مريض أولاً."
             )
+
             return
 
         dentition = self.dentition_combo.currentData()
@@ -623,6 +647,7 @@ class OdontogramPage(QWidget):
                         "معلومات",
                         "لا توجد تغييرات جديدة لحفظها."
                     )
+
                     return
 
                 connection.execute("""
@@ -744,7 +769,7 @@ class OdontogramPage(QWidget):
                 ORDER BY id DESC
                 LIMIT 50
             """, (
-                self.current_patient_id
+                self.current_patient_id,
             )).fetchall()
 
         self.history_table.setRowCount(0)
