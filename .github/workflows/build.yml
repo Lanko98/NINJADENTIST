@@ -30,10 +30,9 @@ jobs:
           pip install -r requirements.txt
           pip install pyinstaller
 
-      
       - name: Build EXE
         run: |
-          pyinstaller --noconfirm --clean --onefile --windowed --name NinjaDentist --collect-all PySide6 main.py
+          pyinstaller --noconfirm --clean --onefile --windowed --name NinjaDentist --collect-all PySide6 --hidden-import=ui.odontogram_widget main.py
 
       - name: Upload EXE
         uses: actions/upload-artifact@v6
