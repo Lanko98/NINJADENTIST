@@ -1,4 +1,3 @@
-
 APP_STYLE = """
 /* ==============================
    GENERAL
@@ -21,6 +20,11 @@ QWidget {
 QFrame#Sidebar {
     background-color: #172B46;
     border: none;
+}
+
+QFrame#Sidebar QWidget {
+    background-color: transparent;
+    color: #DCE6F0;
 }
 
 QLabel#Brand {
@@ -47,13 +51,18 @@ QPushButton#NavButton {
 
 QPushButton#NavButton:hover {
     background-color: #294563;
-    color: white;
+    color: #FFFFFF;
 }
 
 QPushButton#NavButton:checked {
     background-color: #267F8B;
-    color: white;
+    color: #FFFFFF;
     font-weight: bold;
+}
+
+QPushButton#NavButton:checked:hover {
+    background-color: #2C929F;
+    color: #FFFFFF;
 }
 
 /* ==============================
@@ -125,10 +134,11 @@ QDateTimeEdit,
 QSpinBox,
 QDoubleSpinBox {
     background-color: white;
+    color: #24364B;
     border: 1px solid #C9D4E0;
     border-radius: 6px;
     padding: 7px 10px;
-    min-height: 24px;
+    min-height: 30px;
     selection-background-color: #267F8B;
     selection-color: white;
 }
@@ -148,7 +158,8 @@ QLineEdit:disabled,
 QComboBox:disabled,
 QDateEdit:disabled,
 QTimeEdit:disabled,
-QSpinBox:disabled {
+QSpinBox:disabled,
+QDoubleSpinBox:disabled {
     background-color: #EDF1F5;
     color: #8998A8;
 }
@@ -160,6 +171,7 @@ QSpinBox:disabled {
 QTextEdit,
 QPlainTextEdit {
     background-color: white;
+    color: #24364B;
     border: 1px solid #C9D4E0;
     border-radius: 7px;
     padding: 9px;
@@ -182,6 +194,7 @@ QComboBox {
 
 QComboBox QAbstractItemView {
     background-color: white;
+    color: #24364B;
     border: 1px solid #C9D4E0;
     selection-background-color: #267F8B;
     selection-color: white;
@@ -260,6 +273,7 @@ QCheckBox {
 
 QGroupBox {
     background-color: white;
+    color: #24364B;
     border: 1px solid #DCE4EC;
     border-radius: 8px;
     margin-top: 14px;
