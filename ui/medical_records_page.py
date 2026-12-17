@@ -1,3 +1,4 @@
+
 from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
@@ -9,6 +10,9 @@ from PySide6.QtWidgets import (
     QPushButton,
     QTextEdit,
     QMessageBox,
+    QTabWidget,
+    QScrollArea,
+    QSizePolicy,
 )
 from PySide6.QtCore import Qt
 
@@ -21,7 +25,6 @@ class MedicalRecordsPage(QWidget):
         super().__init__()
 
         self.current_patient_id = None
-
         self.medical_fields = {}
         self.dental_fields = {}
 
@@ -40,27 +43,34 @@ class MedicalRecordsPage(QWidget):
 
         heading = QLabel("الملف الطبي للمريض")
         heading.setObjectName("PageTitle")
+        heading.setWordWrap(True)
 
         description = QLabel(
             "التاريخ الطبي العام والتاريخ الخاص بالأسنان."
         )
         description.setObjectName("Muted")
+        description.setWordWrap(True)
 
         main_layout.addWidget(heading)
         main_layout.addWidget(description)
 
         # Patient selection
-
         patient_card = QFrame()
         patient_card.setObjectName("ContentCard")
 
         patient_layout = QHBoxLayout(patient_card)
         patient_layout.setContentsMargins(18, 15, 18, 15)
+        patient_layout.setSpacing(12)
 
         patient_label = QLabel("اختر المريض:")
+        patient_label.setWordWrap(True)
 
         self.patient_combo = QComboBox()
         self.patient_combo.setMinimumHeight(40)
+        self.patient_combo.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Fixed
+        )
         self.patient_combo.currentIndexChanged.connect(
             self.on_patient_changed
         )
@@ -71,9 +81,6 @@ class MedicalRecordsPage(QWidget):
         main_layout.addWidget(patient_card)
 
         # Tabs
-
-        from PySide6.QtWidgets import QTabWidget
-
         self.tabs = QTabWidget()
 
         self.tabs.addTab(
@@ -92,8 +99,31 @@ class MedicalRecordsPage(QWidget):
             "اختر مريضاً لعرض ملفه الطبي."
         )
         self.status_label.setObjectName("Muted")
+        self.status_label.setWordWrap(True)
 
         main_layout.addWidget(self.status_label)
+
+    # ---------------------------------
+    # Scroll Area Helper
+    # ---------------------------------
+
+    def create_tab_scroll_area(self, content):
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+
+        scroll.setVerticalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        )
+
+        scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        )
+
+        scroll.setWidget(content)
+
+        return scroll
 
     # ---------------------------------
     # Medical History Tab
@@ -105,16 +135,26 @@ class MedicalRecordsPage(QWidget):
 
         layout = QVBoxLayout(page)
         layout.setContentsMargins(15, 15, 15, 15)
+        layout.setSpacing(10)
 
         card = QFrame()
         card.setObjectName("ContentCard")
 
         card_layout = QVBoxLayout(card)
         card_layout.setContentsMargins(20, 20, 20, 20)
+        card_layout.setSpacing(15)
 
         form = QFormLayout()
-        form.setSpacing(12)
-        form.setLabelAlignment(Qt.AlignRight)
+        form.setSpacing(14)
+        form.setLabelAlignment(
+            Qt.AlignmentFlag.AlignRight
+        )
+        form.setRowWrapPolicy(
+            QFormLayout.RowWrapPolicy.WrapLongRows
+        )
+        form.setFieldGrowthPolicy(
+            QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow
+        )
 
         fields = [
             ("chronic_conditions", "الأمراض المزمنة"),
@@ -130,13 +170,16 @@ class MedicalRecordsPage(QWidget):
         for key, title in fields:
 
             editor = QTextEdit()
-            editor.setMinimumHeight(65)
+            editor.setMinimumHeight(90)
+            editor.setSizePolicy(
+                QSizePolicy.Policy.Expanding,
+                QSizePolicy.Policy.Minimum
+            )
             editor.setPlaceholderText(
                 f"اكتب {title} هنا..."
             )
 
             self.medical_fields[key] = editor
-
             form.addRow(title, editor)
 
         card_layout.addLayout(form)
@@ -152,7 +195,7 @@ class MedicalRecordsPage(QWidget):
         layout.addWidget(card)
         layout.addStretch()
 
-        return page
+        return self.create_tab_scroll_area(page)
 
     # ---------------------------------
     # Dental History Tab
@@ -164,16 +207,26 @@ class MedicalRecordsPage(QWidget):
 
         layout = QVBoxLayout(page)
         layout.setContentsMargins(15, 15, 15, 15)
+        layout.setSpacing(10)
 
         card = QFrame()
         card.setObjectName("ContentCard")
 
         card_layout = QVBoxLayout(card)
         card_layout.setContentsMargins(20, 20, 20, 20)
+        card_layout.setSpacing(15)
 
         form = QFormLayout()
-        form.setSpacing(12)
-        form.setLabelAlignment(Qt.AlignRight)
+        form.setSpacing(14)
+        form.setLabelAlignment(
+            Qt.AlignmentFlag.AlignRight
+        )
+        form.setRowWrapPolicy(
+            QFormLayout.RowWrapPolicy.WrapLongRows
+        )
+        form.setFieldGrowthPolicy(
+            QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow
+        )
 
         fields = [
             ("previous_dental_treatments", "علاجات الأسنان السابقة"),
@@ -192,13 +245,16 @@ class MedicalRecordsPage(QWidget):
         for key, title in fields:
 
             editor = QTextEdit()
-            editor.setMinimumHeight(65)
+            editor.setMinimumHeight(90)
+            editor.setSizePolicy(
+                QSizePolicy.Policy.Expanding,
+                QSizePolicy.Policy.Minimum
+            )
             editor.setPlaceholderText(
                 f"اكتب {title} هنا..."
             )
 
             self.dental_fields[key] = editor
-
             form.addRow(title, editor)
 
         card_layout.addLayout(form)
@@ -214,7 +270,7 @@ class MedicalRecordsPage(QWidget):
         layout.addWidget(card)
         layout.addStretch()
 
-        return page
+        return self.create_tab_scroll_area(page)
 
     # ---------------------------------
     # Load Patients
@@ -317,10 +373,7 @@ class MedicalRecordsPage(QWidget):
             return
 
         for key, editor in self.medical_fields.items():
-
-            editor.setPlainText(
-                record[key] or ""
-            )
+            editor.setPlainText(record[key] or "")
 
     # ---------------------------------
     # Load Dental History
@@ -343,10 +396,7 @@ class MedicalRecordsPage(QWidget):
             return
 
         for key, editor in self.dental_fields.items():
-
-            editor.setPlainText(
-                record[key] or ""
-            )
+            editor.setPlainText(record[key] or "")
 
     # ---------------------------------
     # Save Medical History
@@ -361,7 +411,6 @@ class MedicalRecordsPage(QWidget):
                 "تنبيه",
                 "يجب اختيار مريض أولاً."
             )
-
             return
 
         fields = list(self.medical_fields.keys())
@@ -435,7 +484,6 @@ class MedicalRecordsPage(QWidget):
                 "تنبيه",
                 "يجب اختيار مريض أولاً."
             )
-
             return
 
         fields = list(self.dental_fields.keys())
