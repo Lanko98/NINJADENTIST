@@ -5,7 +5,8 @@ from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QFormLayout,
     QFrame, QLabel, QLineEdit, QComboBox,
     QPushButton, QTableWidget, QTableWidgetItem,
-    QMessageBox, QHeaderView
+    QMessageBox, QHeaderView, QScrollArea,
+    QSizePolicy
 )
 from PySide6.QtCore import Qt
 
@@ -24,17 +25,33 @@ class PatientsPage(QWidget):
 
     def build_interface(self):
 
-        main_layout = QVBoxLayout(self)
+        page_layout = QVBoxLayout(self)
+        page_layout.setContentsMargins(0, 0, 0, 0)
+
+        self.page_scroll = QScrollArea()
+        self.page_scroll.setWidgetResizable(True)
+        self.page_scroll.setFrameShape(QFrame.NoFrame)
+        self.page_scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        )
+        self.page_scroll.setVerticalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        )
+
+        content = QWidget()
+        main_layout = QVBoxLayout(content)
         main_layout.setContentsMargins(25, 20, 25, 20)
         main_layout.setSpacing(15)
 
         heading = QLabel("إدارة المرضى")
         heading.setObjectName("PageTitle")
+        heading.setWordWrap(True)
 
         description = QLabel(
             "تسجيل ملفات المرضى والبحث فيها وتحديث بياناتها."
         )
         description.setObjectName("Muted")
+        description.setWordWrap(True)
 
         main_layout.addWidget(heading)
         main_layout.addWidget(description)
@@ -50,7 +67,6 @@ class PatientsPage(QWidget):
         self.search_input.textChanged.connect(self.load_patients)
 
         search_layout.addWidget(self.search_input)
-
         main_layout.addLayout(search_layout)
 
         # Patient form
@@ -63,16 +79,27 @@ class PatientsPage(QWidget):
 
         form_title = QLabel("بيانات المريض")
         form_title.setObjectName("SectionTitle")
+        form_title.setWordWrap(True)
 
         form_layout.addWidget(form_title)
 
         fields_layout = QFormLayout()
         fields_layout.setSpacing(12)
-        fields_layout.setLabelAlignment(Qt.AlignRight)
+        fields_layout.setLabelAlignment(
+            Qt.AlignmentFlag.AlignRight
+        )
+        fields_layout.setRowWrapPolicy(
+            QFormLayout.RowWrapPolicy.WrapLongRows
+        )
+        fields_layout.setFieldGrowthPolicy(
+            QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow
+        )
 
         self.patient_code = QLineEdit()
         self.patient_code.setReadOnly(True)
-        self.patient_code.setPlaceholderText("يُنشأ تلقائياً عند الحفظ")
+        self.patient_code.setPlaceholderText(
+            "يُنشأ تلقائياً عند الحفظ"
+        )
 
         self.full_name = QLineEdit()
         self.full_name.setPlaceholderText("اسم المريض بالكامل")
@@ -105,6 +132,7 @@ class PatientsPage(QWidget):
         form_layout.addLayout(fields_layout)
 
         buttons_layout = QHBoxLayout()
+        buttons_layout.setSpacing(8)
 
         self.save_button = QPushButton("حفظ المريض")
         self.save_button.setMinimumHeight(40)
@@ -125,7 +153,6 @@ class PatientsPage(QWidget):
         buttons_layout.addStretch()
 
         form_layout.addLayout(buttons_layout)
-
         main_layout.addWidget(form_card)
 
         # Patients table
@@ -134,9 +161,11 @@ class PatientsPage(QWidget):
 
         table_layout = QVBoxLayout(table_card)
         table_layout.setContentsMargins(15, 15, 15, 15)
+        table_layout.setSpacing(10)
 
         table_title = QLabel("سجل المرضى")
         table_title.setObjectName("SectionTitle")
+        table_title.setWordWrap(True)
 
         table_layout.addWidget(table_title)
 
@@ -151,19 +180,36 @@ class PatientsPage(QWidget):
         ])
 
         self.table.setSelectionBehavior(
-            QTableWidget.SelectRows
+            QTableWidget.SelectionBehavior.SelectRows
         )
         self.table.setSelectionMode(
-            QTableWidget.SingleSelection
+            QTableWidget.SelectionMode.SingleSelection
         )
         self.table.setEditTriggers(
-            QTableWidget.NoEditTriggers
+            QTableWidget.EditTrigger.NoEditTriggers
         )
         self.table.setAlternatingRowColors(True)
+        self.table.setWordWrap(True)
+        self.table.setMinimumHeight(300)
+        self.table.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Expanding
+        )
 
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(
-            QHeaderView.Stretch
+            QHeaderView.ResizeMode.Stretch
+        )
+        header.setMinimumHeight(55)
+        header.setDefaultAlignment(
+            Qt.AlignmentFlag.AlignCenter
+        )
+        header.setTextElideMode(
+            Qt.TextElideMode.ElideNone
+        )
+
+        self.table.verticalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.ResizeToContents
         )
 
         self.table.cellDoubleClicked.connect(
@@ -171,8 +217,12 @@ class PatientsPage(QWidget):
         )
 
         table_layout.addWidget(self.table)
+        main_layout.addWidget(table_card)
 
-        main_layout.addWidget(table_card, 1)
+        main_layout.addStretch()
+
+        self.page_scroll.setWidget(content)
+        page_layout.addWidget(self.page_scroll)
 
     def load_patients(self):
 
@@ -219,7 +269,9 @@ class PatientsPage(QWidget):
             for column, value in enumerate(values):
 
                 item = QTableWidgetItem(str(value))
-                item.setTextAlignment(Qt.AlignCenter)
+                item.setTextAlignment(
+                    Qt.AlignmentFlag.AlignCenter
+                )
 
                 self.table.setItem(
                     row_index,
@@ -230,7 +282,7 @@ class PatientsPage(QWidget):
             self.table.item(
                 row_index, 0
             ).setData(
-                Qt.UserRole,
+                Qt.ItemDataRole.UserRole,
                 patient["id"]
             )
 
@@ -241,7 +293,7 @@ class PatientsPage(QWidget):
         if not item:
             return
 
-        patient_id = item.data(Qt.UserRole)
+        patient_id = item.data(Qt.ItemDataRole.UserRole)
 
         with get_connection() as connection:
 
@@ -256,37 +308,20 @@ class PatientsPage(QWidget):
 
         self.current_patient_id = patient["id"]
 
-        self.patient_code.setText(
-            patient["patient_code"]
-        )
-
-        self.full_name.setText(
-            patient["full_name"]
-        )
-
-        self.phone.setText(
-            patient["phone"] or ""
-        )
+        self.patient_code.setText(patient["patient_code"])
+        self.full_name.setText(patient["full_name"])
+        self.phone.setText(patient["phone"] or "")
 
         gender_index = self.gender.findData(
             patient["gender"] or ""
         )
-
-        self.gender.setCurrentIndex(
-            max(0, gender_index)
-        )
+        self.gender.setCurrentIndex(max(0, gender_index))
 
         self.date_of_birth.setText(
             patient["date_of_birth"] or ""
         )
-
-        self.address.setText(
-            patient["address"] or ""
-        )
-
-        self.notes.setText(
-            patient["notes"] or ""
-        )
+        self.address.setText(patient["address"] or "")
+        self.notes.setText(patient["notes"] or "")
 
         self.save_button.setText("تحديث البيانات")
         self.archive_button.setEnabled(True)
@@ -420,7 +455,7 @@ class PatientsPage(QWidget):
             "هل تريد إيقاف هذا الملف؟ لن يتم حذف بياناته."
         )
 
-        if answer != QMessageBox.Yes:
+        if answer != QMessageBox.StandardButton.Yes:
             return
 
         with get_connection() as connection:
