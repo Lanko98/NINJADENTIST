@@ -17,6 +17,9 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QHeaderView,
     QSplitter,
+    QScrollArea,
+    QSizePolicy,
+    QLayout,
 )
 from PySide6.QtCore import Qt, QDate, QTime
 
@@ -77,17 +80,22 @@ class ClinicalVisitsPage(QWidget):
 
         main_layout.addWidget(patient_card)
 
-        # Main Content
+        # Main Splitter
 
-        splitter = QSplitter(Qt.Horizontal)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        splitter.setChildrenCollapsible(False)
 
+        # ---------------------------------
         # Visits List
+        # ---------------------------------
 
         visits_card = QFrame()
         visits_card.setObjectName("ContentCard")
+        visits_card.setMinimumWidth(280)
 
         visits_layout = QVBoxLayout(visits_card)
         visits_layout.setContentsMargins(12, 12, 12, 12)
+        visits_layout.setSpacing(10)
 
         visits_title = QLabel("سجل الزيارات")
         visits_title.setObjectName("SectionTitle")
@@ -105,45 +113,68 @@ class ClinicalVisitsPage(QWidget):
         self.visits_table.setColumnHidden(0, True)
 
         self.visits_table.horizontalHeader().setSectionResizeMode(
-            QHeaderView.Stretch
+            QHeaderView.ResizeMode.Stretch
         )
 
         self.visits_table.setSelectionBehavior(
-            QTableWidget.SelectRows
+            QTableWidget.SelectionBehavior.SelectRows
         )
 
         self.visits_table.setSelectionMode(
-            QTableWidget.SingleSelection
+            QTableWidget.SelectionMode.SingleSelection
         )
 
         self.visits_table.setEditTriggers(
-            QTableWidget.NoEditTriggers
+            QTableWidget.EditTrigger.NoEditTriggers
         )
+
+        self.visits_table.setWordWrap(True)
+        self.visits_table.verticalHeader().setDefaultSectionSize(42)
 
         self.visits_table.itemSelectionChanged.connect(
             self.on_visit_selected
         )
 
         visits_layout.addWidget(visits_title)
-        visits_layout.addWidget(self.visits_table)
+        visits_layout.addWidget(self.visits_table, 1)
 
-        # Visit Form
+        # ---------------------------------
+        # Visit Form Card
+        # ---------------------------------
 
         form_card = QFrame()
         form_card.setObjectName("ContentCard")
+        form_card.setMinimumWidth(430)
+
+        form_card.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Preferred
+        )
 
         form_layout = QVBoxLayout(form_card)
         form_layout.setContentsMargins(15, 15, 15, 15)
-        form_layout.setSpacing(10)
+        form_layout.setSpacing(12)
+
+        form_layout.setSizeConstraint(
+            QLayout.SizeConstraint.SetMinimumSize
+        )
 
         form_title = QLabel("بيانات الزيارة")
         form_title.setObjectName("SectionTitle")
 
         form_layout.addWidget(form_title)
 
+        # ---------------------------------
+        # Basic Visit Information
+        # ---------------------------------
+
         self.form = QFormLayout()
-        self.form.setSpacing(9)
-        self.form.setLabelAlignment(Qt.AlignRight)
+        self.form.setSpacing(10)
+        self.form.setHorizontalSpacing(12)
+        self.form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
+        self.form.setFieldGrowthPolicy(
+            QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow
+        )
 
         # Date
 
@@ -151,6 +182,7 @@ class ClinicalVisitsPage(QWidget):
         self.visit_date.setCalendarPopup(True)
         self.visit_date.setDisplayFormat("yyyy-MM-dd")
         self.visit_date.setDate(QDate.currentDate())
+        self.visit_date.setMinimumHeight(38)
 
         self.form.addRow("تاريخ الزيارة:", self.visit_date)
 
@@ -159,15 +191,15 @@ class ClinicalVisitsPage(QWidget):
         self.visit_time = QTimeEdit()
         self.visit_time.setDisplayFormat("HH:mm")
         self.visit_time.setTime(QTime.currentTime())
+        self.visit_time.setMinimumHeight(38)
 
         self.form.addRow("وقت الزيارة:", self.visit_time)
 
         # Dentist
 
         self.dentist_name = QLineEdit()
-        self.dentist_name.setPlaceholderText(
-            "اسم الطبيب المعالج"
-        )
+        self.dentist_name.setPlaceholderText("اسم الطبيب المعالج")
+        self.dentist_name.setMinimumHeight(38)
 
         self.form.addRow("الطبيب:", self.dentist_name)
 
@@ -201,71 +233,48 @@ class ClinicalVisitsPage(QWidget):
             "ملاحظات إضافية"
         )
 
-        self.form.addRow(
-            "الشكوى:",
-            self.chief_complaint
-        )
+        self.form.addRow("الشكوى:", self.chief_complaint)
+        self.form.addRow("الفحص:", self.clinical_examination)
+        self.form.addRow("التشخيص:", self.diagnosis)
+        self.form.addRow("الإجراء المنفذ:", self.treatment_performed)
+        self.form.addRow("الوصفات:", self.prescriptions)
+        self.form.addRow("التوصيات:", self.recommendations)
+        self.form.addRow("ملاحظات:", self.clinical_notes)
 
-        self.form.addRow(
-            "الفحص:",
-            self.clinical_examination
-        )
+        form_layout.addLayout(self.form)
 
-        self.form.addRow(
-            "التشخيص:",
-            self.diagnosis
-        )
-
-        self.form.addRow(
-            "الإجراء المنفذ:",
-            self.treatment_performed
-        )
-
-        self.form.addRow(
-            "الوصفات:",
-            self.prescriptions
-        )
-
-        self.form.addRow(
-            "التوصيات:",
-            self.recommendations
-        )
-
-        self.form.addRow(
-            "ملاحظات:",
-            self.clinical_notes
-        )
-
+        # ---------------------------------
         # Vital Signs
+        # ---------------------------------
 
         vital_title = QLabel("العلامات الحيوية")
         vital_title.setObjectName("SectionTitle")
 
-        form_layout.addLayout(self.form)
         form_layout.addWidget(vital_title)
 
         self.blood_pressure = QLineEdit()
-        self.blood_pressure.setPlaceholderText(
-            "مثال: 120/80"
-        )
+        self.blood_pressure.setPlaceholderText("مثال: 120/80")
+        self.blood_pressure.setMinimumHeight(38)
 
         self.pulse = QLineEdit()
-        self.pulse.setPlaceholderText(
-            "عدد النبض في الدقيقة"
-        )
+        self.pulse.setPlaceholderText("عدد النبض في الدقيقة")
+        self.pulse.setMinimumHeight(38)
 
         self.blood_glucose = QLineEdit()
-        self.blood_glucose.setPlaceholderText(
-            "قيمة السكر ووحدته"
-        )
+        self.blood_glucose.setPlaceholderText("قيمة السكر ووحدته")
+        self.blood_glucose.setMinimumHeight(38)
 
         self.temperature = QLineEdit()
-        self.temperature.setPlaceholderText(
-            "درجة الحرارة"
-        )
+        self.temperature.setPlaceholderText("درجة الحرارة")
+        self.temperature.setMinimumHeight(38)
 
         vital_form = QFormLayout()
-        vital_form.setSpacing(8)
+        vital_form.setSpacing(10)
+        vital_form.setHorizontalSpacing(12)
+        vital_form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
+        vital_form.setFieldGrowthPolicy(
+            QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow
+        )
 
         vital_form.addRow("ضغط الدم:", self.blood_pressure)
         vital_form.addRow("النبض:", self.pulse)
@@ -274,14 +283,19 @@ class ClinicalVisitsPage(QWidget):
 
         form_layout.addLayout(vital_form)
 
+        # ---------------------------------
         # Buttons
+        # ---------------------------------
 
         buttons_layout = QHBoxLayout()
+        buttons_layout.setSpacing(10)
 
         self.new_button = QPushButton("زيارة جديدة")
+        self.new_button.setMinimumHeight(42)
         self.new_button.clicked.connect(self.new_visit)
 
         self.save_button = QPushButton("حفظ الزيارة")
+        self.save_button.setMinimumHeight(42)
         self.save_button.clicked.connect(self.save_visit)
 
         buttons_layout.addWidget(self.new_button)
@@ -289,13 +303,40 @@ class ClinicalVisitsPage(QWidget):
 
         form_layout.addLayout(buttons_layout)
 
+        # ---------------------------------
+        # Form Scroll Area
+        # ---------------------------------
+
+        form_scroll = QScrollArea()
+        form_scroll.setWidgetResizable(True)
+        form_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        form_scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        )
+        form_scroll.setVerticalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        )
+
+        form_scroll.setWidget(form_card)
+        form_scroll.setMinimumWidth(450)
+
+        # ---------------------------------
+        # Splitter Configuration
+        # ---------------------------------
+
         splitter.addWidget(visits_card)
-        splitter.addWidget(form_card)
+        splitter.addWidget(form_scroll)
 
         splitter.setStretchFactor(0, 1)
         splitter.setStretchFactor(1, 2)
 
+        splitter.setSizes([400, 700])
+
         main_layout.addWidget(splitter, 1)
+
+        # ---------------------------------
+        # Status
+        # ---------------------------------
 
         self.status_label = QLabel(
             "اختر مريضاً لعرض زياراته."
@@ -312,8 +353,14 @@ class ClinicalVisitsPage(QWidget):
 
         editor = QTextEdit()
         editor.setPlaceholderText(placeholder)
-        editor.setMinimumHeight(55)
-        editor.setMaximumHeight(85)
+
+        editor.setMinimumHeight(65)
+        editor.setMaximumHeight(90)
+
+        editor.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Fixed
+        )
 
         return editor
 
@@ -426,7 +473,7 @@ class ClinicalVisitsPage(QWidget):
             for column, value in enumerate(values):
 
                 item = QTableWidgetItem(str(value))
-                item.setData(Qt.UserRole, visit["id"])
+                item.setData(Qt.ItemDataRole.UserRole, visit["id"])
 
                 self.visits_table.setItem(
                     row,
@@ -499,7 +546,7 @@ class ClinicalVisitsPage(QWidget):
         if not selected:
             return
 
-        visit_id = selected[0].data(Qt.UserRole)
+        visit_id = selected[0].data(Qt.ItemDataRole.UserRole)
 
         if visit_id is None:
             return
@@ -754,7 +801,7 @@ class ClinicalVisitsPage(QWidget):
 
                 item = self.visits_table.item(row, 0)
 
-                if item and item.data(Qt.UserRole) == visit_id:
+                if item and item.data(Qt.ItemDataRole.UserRole) == visit_id:
 
                     self.visits_table.selectRow(row)
                     break
