@@ -49,7 +49,7 @@ class OdontogramWidget(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
 
-        self.setMinimumSize(950, 580)
+        self.setMinimumSize(760, 520)
         self.setMouseTracking(True)
 
         self.selected_tooth = "11"
