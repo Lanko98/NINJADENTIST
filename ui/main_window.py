@@ -1,4 +1,4 @@
-
+from ui.odontogram_page import OdontogramPage
 from PySide6.QtWidgets import (
     QMainWindow,
     QWidget,
@@ -109,6 +109,7 @@ class MainWindow(QMainWindow):
             ("appointments", "المواعيد"),
             ("medical", "الملف الطبي"),
             ("clinical_visits", "الزيارات الإكلينيكية"),
+            ("odontogram", "مخطط الأسنان"),
             ("treatment", "خطط العلاج"),
             ("finance", "الحسابات والمالية"),
             ("insurance", "التأمين والتعاقدات"),
@@ -207,6 +208,11 @@ class MainWindow(QMainWindow):
         visits_page = ClinicalVisitsPage()
         self.stack.addWidget(visits_page)
         self.pages["clinical_visits"] = visits_page
+
+        # Odontogram Page
+         odontogram_page = OdontogramPage()
+         self.stack.addWidget(odontogram_page)
+         self.pages["odontogram"] = odontogram_page
 
         # Clinic Settings Page
         settings_page = ClinicSetupPage()
@@ -368,6 +374,7 @@ class MainWindow(QMainWindow):
             "appointments": "المواعيد",
             "medical": "الملف الطبي",
             "clinical_visits": "الزيارات الإكلينيكية",
+            "odontogram": "مخطط الأسنان",
             "treatment": "خطط العلاج",
             "finance": "الحسابات والمالية",
             "insurance": "التأمين والتعاقدات",
