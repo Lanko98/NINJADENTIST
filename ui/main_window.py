@@ -1,4 +1,5 @@
 from ui.odontogram_page import OdontogramPage
+
 from PySide6.QtWidgets import (
     QMainWindow,
     QWidget,
@@ -10,8 +11,11 @@ from PySide6.QtWidgets import (
     QStackedWidget,
     QGridLayout,
     QSizePolicy,
+    QScrollArea,
 )
-from PySide6.QtCore import Qt
+
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QDesktopServices
 
 from config import (
     APP_NAME,
@@ -88,8 +92,10 @@ class MainWindow(QMainWindow):
         sidebar.setFixedWidth(245)
 
         layout = QVBoxLayout(sidebar)
-        layout.setContentsMargins(12, 22, 12, 15)
-        layout.setSpacing(7)
+        layout.setContentsMargins(12, 18, 12, 12)
+        layout.setSpacing(5)
+
+        # Brand
 
         brand = QLabel("NINJA DENTIST")
         brand.setObjectName("Brand")
@@ -101,7 +107,27 @@ class MainWindow(QMainWindow):
 
         layout.addWidget(brand)
         layout.addWidget(subtitle)
-        layout.addSpacing(28)
+        layout.addSpacing(12)
+
+        # Scrollable Navigation
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarAlwaysOff
+        )
+        scroll.setVerticalScrollBarPolicy(
+            Qt.ScrollBarAsNeeded
+        )
+        scroll.setStyleSheet(
+            "QScrollArea { background: transparent; border: none; }"
+        )
+
+        menu_container = QWidget()
+        menu_layout = QVBoxLayout(menu_container)
+        menu_layout.setContentsMargins(0, 0, 0, 0)
+        menu_layout.setSpacing(5)
 
         menu_items = [
             ("dashboard", "الرئيسية"),
@@ -134,9 +160,77 @@ class MainWindow(QMainWindow):
             )
 
             self.nav_buttons[page_id] = button
-            layout.addWidget(button)
+            menu_layout.addWidget(button)
 
-        layout.addStretch()
+        menu_layout.addStretch()
+
+        scroll.setWidget(menu_container)
+        layout.addWidget(scroll, 1)
+
+        # Developer Information
+
+        separator = QFrame()
+        separator.setFrameShape(QFrame.HLine)
+        separator.setStyleSheet(
+            "color: #52657A; background-color: #52657A;"
+        )
+
+        layout.addWidget(separator)
+
+        developer_title = QLabel("تطوير وتصميم البرنامج")
+        developer_title.setObjectName("BrandSubtitle")
+        developer_title.setAlignment(Qt.AlignCenter)
+
+        developer_name = QLabel("د. محمود أبو العلا")
+        developer_name.setObjectName("Brand")
+        developer_name.setAlignment(Qt.AlignCenter)
+
+        developer_brand = QLabel("Ninja Dentist")
+        developer_brand.setObjectName("BrandSubtitle")
+        developer_brand.setAlignment(Qt.AlignCenter)
+
+        layout.addWidget(developer_title)
+        layout.addWidget(developer_name)
+        layout.addWidget(developer_brand)
+
+        # Facebook Link
+
+        facebook_button = QPushButton(
+            "تابعنا على Facebook"
+        )
+
+        facebook_button.setCursor(
+            Qt.PointingHandCursor
+        )
+
+        facebook_button.setMinimumHeight(32)
+
+        facebook_button.setStyleSheet("""
+            QPushButton {
+                color: #FFFFFF;
+                background-color: #1877F2;
+                border: none;
+                border-radius: 5px;
+                padding: 5px;
+                font-weight: bold;
+            }
+
+            QPushButton:hover {
+                background-color: #1265D8;
+            }
+
+            QPushButton:pressed {
+                background-color: #0D55B8;
+            }
+        """)
+
+        facebook_button.clicked.connect(
+            self.open_facebook_page
+        )
+
+        layout.addWidget(facebook_button)
+
+        # Version
 
         version = QLabel(f"Version {APP_VERSION}")
         version.setObjectName("BrandSubtitle")
@@ -145,6 +239,16 @@ class MainWindow(QMainWindow):
         layout.addWidget(version)
 
         return sidebar
+
+    # ---------------------------------
+    # Facebook
+    # ---------------------------------
+
+    def open_facebook_page(self):
+
+        QDesktopServices.openUrl(
+            QUrl("https://www.facebook.com/cinesmile.clinic/")
+        )
 
     # ---------------------------------
     # Top Bar
@@ -195,26 +299,31 @@ class MainWindow(QMainWindow):
             self.add_placeholder_page(page_id, title)
 
         # Patients Page
+
         patients_page = PatientsPage()
         self.stack.addWidget(patients_page)
         self.pages["patients"] = patients_page
 
         # Medical Records Page
+
         medical_page = MedicalRecordsPage()
         self.stack.addWidget(medical_page)
         self.pages["medical"] = medical_page
 
         # Clinical Visits Page
+
         visits_page = ClinicalVisitsPage()
         self.stack.addWidget(visits_page)
         self.pages["clinical_visits"] = visits_page
 
         # Odontogram Page
-         odontogram_page = OdontogramPage()
-         self.stack.addWidget(odontogram_page)
-         self.pages["odontogram"] = odontogram_page
+
+        odontogram_page = OdontogramPage()
+        self.stack.addWidget(odontogram_page)
+        self.pages["odontogram"] = odontogram_page
 
         # Clinic Settings Page
+
         settings_page = ClinicSetupPage()
         self.stack.addWidget(settings_page)
         self.pages["settings"] = settings_page
@@ -400,3 +509,4 @@ class MainWindow(QMainWindow):
             )
 
             self.clinic_name_label.setText(name)
+
