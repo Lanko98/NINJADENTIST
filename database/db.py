@@ -1,3 +1,4 @@
+
 import os
 import sqlite3
 from pathlib import Path
@@ -33,6 +34,7 @@ def initialize_database():
 
     with get_connection() as connection:
 
+        # Database version
         connection.execute("""
             CREATE TABLE IF NOT EXISTS schema_info (
                 id INTEGER PRIMARY KEY,
@@ -45,6 +47,7 @@ def initialize_database():
             VALUES (1, 1)
         """)
 
+        # Clinic settings
         connection.execute("""
             CREATE TABLE IF NOT EXISTS clinic_settings (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -54,6 +57,7 @@ def initialize_database():
             )
         """)
 
+        # Audit log
         connection.execute("""
             CREATE TABLE IF NOT EXISTS audit_log (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -65,6 +69,7 @@ def initialize_database():
             )
         """)
 
+        # Patients
         connection.execute("""
             CREATE TABLE IF NOT EXISTS patients (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -89,6 +94,126 @@ def initialize_database():
         connection.execute("""
             CREATE INDEX IF NOT EXISTS idx_patients_phone
             ON patients(phone)
+        """)
+
+        # General medical history
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS patient_medical_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+                patient_id INTEGER NOT NULL UNIQUE,
+
+                chronic_conditions TEXT,
+                current_medications TEXT,
+                allergies TEXT,
+                previous_surgeries TEXT,
+                family_history TEXT,
+                bleeding_disorders TEXT,
+                pregnancy_status TEXT,
+                other_medical_notes TEXT,
+
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+
+                FOREIGN KEY(patient_id)
+                REFERENCES patients(id)
+            )
+        """)
+
+        # Dental history
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS patient_dental_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+                patient_id INTEGER NOT NULL UNIQUE,
+
+                previous_dental_treatments TEXT,
+                previous_extractions TEXT,
+                previous_root_canals TEXT,
+                previous_implants TEXT,
+                previous_orthodontics TEXT,
+                dental_habits TEXT,
+                previous_treatment_complications TEXT,
+                dental_notes TEXT,
+
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+
+                FOREIGN KEY(patient_id)
+                REFERENCES patients(id)
+            )
+        """)
+
+        # Clinical visits
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS clinical_visits (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+                patient_id INTEGER NOT NULL,
+
+                visit_date TEXT NOT NULL,
+                visit_time TEXT,
+
+                chief_complaint TEXT,
+                clinical_examination TEXT,
+                diagnosis TEXT,
+                treatment_performed TEXT,
+                prescriptions TEXT,
+                recommendations TEXT,
+                clinical_notes TEXT,
+
+                blood_pressure TEXT,
+                pulse TEXT,
+                blood_glucose TEXT,
+                temperature TEXT,
+
+                dentist_name TEXT,
+
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+
+                FOREIGN KEY(patient_id)
+                REFERENCES patients(id)
+            )
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_visits_patient
+            ON clinical_visits(patient_id)
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_visits_date
+            ON clinical_visits(visit_date)
+        """)
+
+        # Visit attachments
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS visit_attachments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+
+                visit_id INTEGER NOT NULL,
+
+                file_name TEXT NOT NULL,
+                file_path TEXT NOT NULL,
+                file_type TEXT,
+                description TEXT,
+
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+
+                FOREIGN KEY(visit_id)
+                REFERENCES clinical_visits(id)
+            )
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_attachments_visit
+            ON visit_attachments(visit_id)
+        """)
+
+        # Update database schema version
+        connection.execute("""
+            UPDATE schema_info
+            SET version = 2
+            WHERE id = 1 AND version < 2
         """)
 
         connection.commit()
@@ -129,4 +254,3 @@ def get_setting(key, default=""):
             return result["setting_value"]
 
         return default
-
