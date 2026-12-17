@@ -1,4 +1,4 @@
-
+from PySide6.QtWidgets import QWidget, QSizePolicy
 from PySide6.QtWidgets import QWidget
 from PySide6.QtCore import Qt, Signal, QRectF, QPointF
 from PySide6.QtGui import (
@@ -53,11 +53,10 @@ class OdontogramWidget(QWidget):
         super().__init__(parent)
 
         self.setMinimumSize(560, 340)
-        self.setSizePolicy(
-            self.sizePolicy().Policy.Expanding,
-            self.sizePolicy().Policy.Expanding
-        )
-
+       self.setSizePolicy(
+    QSizePolicy.Expanding,
+    QSizePolicy.Expanding
+)
         self.setMouseTracking(True)
 
         self.selected_tooth = "11"
