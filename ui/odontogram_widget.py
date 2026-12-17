@@ -5,7 +5,6 @@ from PySide6.QtGui import (
     QPainter,
     QColor,
     QPen,
-    QBrush,
     QFont,
     QPainterPath,
 )
@@ -15,6 +14,10 @@ class OdontogramWidget(QWidget):
 
     tooth_selected = Signal(str)
     surface_selected = Signal(str, str)
+
+    # مساحة الرسم الافتراضية التي سيتم تحجيمها تلقائياً
+    DESIGN_WIDTH = 1000
+    DESIGN_HEIGHT = 560
 
     COLORS = {
         "Healthy": "#FFFFFF",
@@ -49,12 +52,16 @@ class OdontogramWidget(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
 
-        self.setMinimumSize(760, 520)
+        self.setMinimumSize(560, 340)
+        self.setSizePolicy(
+            self.sizePolicy().Policy.Expanding,
+            self.sizePolicy().Policy.Expanding
+        )
+
         self.setMouseTracking(True)
 
         self.selected_tooth = "11"
         self.selected_surface = "O"
-
         self.dentition = "permanent"
 
         self.tooth_conditions = {}
@@ -65,6 +72,10 @@ class OdontogramWidget(QWidget):
 
         self.hovered_tooth = None
 
+        self._paint_scale = 1.0
+        self._paint_offset_x = 0.0
+        self._paint_offset_y = 0.0
+
         self.setStyleSheet("""
             background-color: #F3F6FA;
         """)
@@ -74,20 +85,15 @@ class OdontogramWidget(QWidget):
     # ==================================
 
     def set_tooth_condition(self, tooth, condition):
-
         self.tooth_conditions[str(tooth)] = condition
         self.update()
 
-    def set_surface_condition(
-        self, tooth, surface, condition
-    ):
-
+    def set_surface_condition(self, tooth, surface, condition):
         key = (str(tooth), surface)
         self.surface_conditions[key] = condition
         self.update()
 
     def set_selected_tooth(self, tooth):
-
         self.selected_tooth = str(tooth)
         self.tooth_selected.emit(self.selected_tooth)
         self.update()
@@ -98,9 +104,11 @@ class OdontogramWidget(QWidget):
             return
 
         self.dentition = dentition
+
         self.selected_tooth = (
             "11" if dentition == "permanent" else "51"
         )
+
         self.selected_surface = "O"
 
         self.tooth_selected.emit(self.selected_tooth)
@@ -158,7 +166,7 @@ class OdontogramWidget(QWidget):
         return "molar"
 
     # ==================================
-    # PAINTING
+    # RESPONSIVE PAINTING
     # ==================================
 
     def paintEvent(self, event):
@@ -173,25 +181,62 @@ class OdontogramWidget(QWidget):
             QColor("#F3F6FA")
         )
 
-        width = self.width()
-        height = self.height()
+        scale_x = self.width() / self.DESIGN_WIDTH
+        scale_y = self.height() / self.DESIGN_HEIGHT
 
-        chart_width = width * 0.68
+        self._paint_scale = min(scale_x, scale_y)
+
+        rendered_width = (
+            self.DESIGN_WIDTH * self._paint_scale
+        )
+
+        rendered_height = (
+            self.DESIGN_HEIGHT * self._paint_scale
+        )
+
+        self._paint_offset_x = (
+            self.width() - rendered_width
+        ) / 2
+
+        self._paint_offset_y = (
+            self.height() - rendered_height
+        ) / 2
+
+        painter.translate(
+            self._paint_offset_x,
+            self._paint_offset_y
+        )
+
+        painter.scale(
+            self._paint_scale,
+            self._paint_scale
+        )
 
         self.tooth_rects.clear()
         self.surface_rects.clear()
 
+        chart_width = 680
+
         self.draw_chart(
             painter,
             chart_width,
-            height
+            self.DESIGN_HEIGHT
         )
 
         self.draw_details_panel(
             painter,
             chart_width,
-            width,
-            height
+            self.DESIGN_WIDTH,
+            self.DESIGN_HEIGHT
+        )
+
+    def map_mouse_position(self, position):
+
+        scale = max(self._paint_scale, 0.0001)
+
+        return QPointF(
+            (position.x() - self._paint_offset_x) / scale,
+            (position.y() - self._paint_offset_y) / scale
         )
 
     # ==================================
@@ -210,7 +255,6 @@ class OdontogramWidget(QWidget):
         )
 
         painter.setPen(QColor("#172B46"))
-
         painter.setFont(QFont("Segoe UI", 15, QFont.Bold))
 
         painter.drawText(
@@ -220,25 +264,14 @@ class OdontogramWidget(QWidget):
         )
 
         upper, lower = self.get_teeth()
-
         center_x = chart_width / 2
 
         self.draw_arch(
-            painter,
-            upper,
-            center_x,
-            105,
-            225,
-            True
+            painter, upper, center_x, 105, 225, True
         )
 
         self.draw_arch(
-            painter,
-            lower,
-            center_x,
-            340,
-            460,
-            False
+            painter, lower, center_x, 340, 460, False
         )
 
         painter.setPen(QColor("#8998A8"))
@@ -281,20 +314,24 @@ class OdontogramWidget(QWidget):
 
         spacing = min(
             38,
-            (self.width() * 0.62) / count
+            (680 * 0.88) / count
         )
 
-        start_x = center_x - ((count - 1) * spacing / 2)
+        start_x = center_x - (
+            (count - 1) * spacing / 2
+        )
 
         for index, tooth in enumerate(teeth):
 
             x = start_x + index * spacing
 
-            ratio = abs(index - (count - 1) / 2) / (
-                max(1, (count - 1) / 2)
-            )
+            ratio = abs(
+                index - (count - 1) / 2
+            ) / max(1, (count - 1) / 2)
 
-            y = center_y + (edge_y - center_y) * ratio
+            y = center_y + (
+                (edge_y - center_y) * ratio
+            )
 
             self.draw_tooth(
                 painter,
@@ -349,10 +386,7 @@ class OdontogramWidget(QWidget):
             border = QColor("#A9B8C8")
             border_width = 1.3
 
-        painter.setPen(
-            QPen(border, border_width)
-        )
-
+        painter.setPen(QPen(border, border_width))
         painter.setBrush(fill)
 
         path = QPainterPath()
@@ -364,11 +398,13 @@ class OdontogramWidget(QWidget):
         elif tooth_type == "canine":
 
             path.moveTo(x, y - tooth_height / 2)
+
             path.cubicTo(
                 x + 15, y - 8,
                 x + 13, y + 15,
                 x, y + tooth_height / 2
             )
+
             path.cubicTo(
                 x - 13, y + 15,
                 x - 15, y - 8,
@@ -385,22 +421,13 @@ class OdontogramWidget(QWidget):
 
         painter.drawPath(path)
 
-        # Tooth center detail
-        painter.setPen(
-            QPen(QColor("#D6DEE7"), 1)
-        )
-
+        painter.setPen(QPen(QColor("#D6DEE7"), 1))
         painter.setBrush(Qt.NoBrush)
 
         inner = rect.adjusted(7, 8, -7, -8)
 
-        painter.drawRoundedRect(
-            inner,
-            5,
-            5
-        )
+        painter.drawRoundedRect(inner, 5, 5)
 
-        # Selected tooth highlight
         if tooth == self.selected_tooth:
 
             painter.setPen(QColor("#172B46"))
@@ -411,9 +438,7 @@ class OdontogramWidget(QWidget):
         else:
 
             painter.setPen(QColor("#53677D"))
-            painter.setFont(
-                QFont("Segoe UI", 8)
-            )
+            painter.setFont(QFont("Segoe UI", 8))
 
         label_rect = QRectF(
             x - 18,
@@ -453,16 +478,10 @@ class OdontogramWidget(QWidget):
         painter.setPen(Qt.NoPen)
         painter.setBrush(QColor("#FFFFFF"))
 
-        painter.drawRoundedRect(
-            panel,
-            16,
-            16
-        )
-
-        title_font = QFont("Segoe UI", 13, QFont.Bold)
+        painter.drawRoundedRect(panel, 16, 16)
 
         painter.setPen(QColor("#172B46"))
-        painter.setFont(title_font)
+        painter.setFont(QFont("Segoe UI", 13, QFont.Bold))
 
         painter.drawText(
             QRectF(
@@ -516,6 +535,7 @@ class OdontogramWidget(QWidget):
     def draw_surface_selector(self, painter, panel, height):
 
         center_x = panel.center().x()
+
         center_y = min(
             panel.top() + 290,
             height * 0.56
@@ -561,17 +581,10 @@ class OdontogramWidget(QWidget):
                 border = QColor("#D4DEE8")
                 border_width = 1.3
 
-            painter.setPen(
-                QPen(border, border_width)
-            )
-
+            painter.setPen(QPen(border, border_width))
             painter.setBrush(fill)
 
-            painter.drawRoundedRect(
-                rect,
-                9,
-                9
-            )
+            painter.drawRoundedRect(rect, 9, 9)
 
             painter.setPen(QColor("#172B46"))
             painter.setFont(
@@ -589,10 +602,7 @@ class OdontogramWidget(QWidget):
                 surface
             )
 
-            painter.setFont(
-                QFont("Segoe UI", 7)
-            )
-
+            painter.setFont(QFont("Segoe UI", 7))
             painter.setPen(QColor("#53677D"))
 
             painter.drawText(
@@ -606,7 +616,6 @@ class OdontogramWidget(QWidget):
                 self.SURFACES[surface]
             )
 
-        # Selected surface information
         painter.setPen(QColor("#267F8B"))
         painter.setFont(QFont("Segoe UI", 10, QFont.Bold))
 
@@ -623,7 +632,6 @@ class OdontogramWidget(QWidget):
             ]
         )
 
-        # Current tooth condition
         condition = self.tooth_conditions.get(
             self.selected_tooth,
             "Healthy"
@@ -655,9 +663,10 @@ class OdontogramWidget(QWidget):
         if event.button() != Qt.LeftButton:
             return
 
-        position = event.position()
+        position = self.map_mouse_position(
+            event.position()
+        )
 
-        # Check tooth selection
         for tooth, rect in self.tooth_rects.items():
 
             if rect.adjusted(-5, -5, 5, 22).contains(position):
@@ -666,11 +675,9 @@ class OdontogramWidget(QWidget):
                 self.selected_surface = "O"
 
                 self.tooth_selected.emit(tooth)
-
                 self.update()
                 return
 
-        # Check surface selection
         for surface, rect in self.surface_rects.items():
 
             if rect.contains(position):
@@ -691,7 +698,9 @@ class OdontogramWidget(QWidget):
 
     def mouseMoveEvent(self, event):
 
-        position = event.position()
+        position = self.map_mouse_position(
+            event.position()
+        )
 
         hovered = None
 
@@ -704,6 +713,7 @@ class OdontogramWidget(QWidget):
         if hovered != self.hovered_tooth:
 
             self.hovered_tooth = hovered
+
             self.setCursor(
                 Qt.PointingHandCursor
                 if hovered else Qt.ArrowCursor
@@ -712,6 +722,12 @@ class OdontogramWidget(QWidget):
             self.update()
 
     def leaveEvent(self, event):
+
+        self.hovered_tooth = None
+        self.update()
+
+        super().leaveEvent(event)
+
 
         self.hovered_tooth = None
         self.update()
