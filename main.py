@@ -5,8 +5,7 @@ from pathlib import Path
 from datetime import datetime
 
 from PySide6.QtWidgets import QApplication, QMessageBox
-from PySide6.QtCore import QLockFile
-
+from PySide6.QtCore import QLockFile, Qt
 
 def update_boot_splash(message):
     """Update the PyInstaller bootloader splash when available."""
@@ -59,10 +58,8 @@ def main():
 
     app.setApplicationName("Ninja Dentist")
     app.setOrganizationName("Ninja Dentist")
-    app.setLayoutDirection(
-        __import__("PySide6.QtCore", fromlist=["Qt"]).Qt.LayoutDirection.RightToLeft
-    )
-
+    app.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+    
     instance_lock = None
     data_directory = None
     current_stage = "بدء تشغيل البرنامج"
