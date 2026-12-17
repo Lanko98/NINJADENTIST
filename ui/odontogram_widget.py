@@ -1,5 +1,5 @@
+
 from PySide6.QtWidgets import QWidget, QSizePolicy
-from PySide6.QtWidgets import QWidget
 from PySide6.QtCore import Qt, Signal, QRectF, QPointF
 from PySide6.QtGui import (
     QPainter,
@@ -15,7 +15,6 @@ class OdontogramWidget(QWidget):
     tooth_selected = Signal(str)
     surface_selected = Signal(str, str)
 
-    # مساحة الرسم الافتراضية التي سيتم تحجيمها تلقائياً
     DESIGN_WIDTH = 1000
     DESIGN_HEIGHT = 560
 
@@ -53,12 +52,11 @@ class OdontogramWidget(QWidget):
         super().__init__(parent)
 
         self.setMinimumSize(560, 340)
-       self.setSizePolicy(
-    QSizePolicy.Expanding,
-    QSizePolicy.Expanding
-)
+        self.setSizePolicy(
+            QSizePolicy.Expanding,
+            QSizePolicy.Expanding
+        )
         self.setMouseTracking(True)
-
         self.selected_tooth = "11"
         self.selected_surface = "O"
         self.dentition = "permanent"
@@ -721,12 +719,6 @@ class OdontogramWidget(QWidget):
             self.update()
 
     def leaveEvent(self, event):
-
-        self.hovered_tooth = None
-        self.update()
-
-        super().leaveEvent(event)
-
 
         self.hovered_tooth = None
         self.update()
