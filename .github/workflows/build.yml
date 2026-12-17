@@ -3,10 +3,6 @@ name: Build Ninja Dentist EXE
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-      - master
 
 permissions:
   contents: read
@@ -32,7 +28,7 @@ jobs:
 
       - name: Build EXE
         run: |
-          pyinstaller --noconfirm --clean --onefile --windowed --name NinjaDentist --collect-all PySide6 --hidden-import=ui.odontogram_widget main.py
+          pyinstaller --noconfirm --clean --onefile --windowed --name NinjaDentist --collect-all PySide6 --hidden-import=ui.odontogram_widget --splash splash.png main.py
 
       - name: Upload EXE
         uses: actions/upload-artifact@v6
