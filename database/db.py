@@ -189,7 +189,43 @@ def initialize_database():
             CREATE INDEX IF NOT EXISTS idx_attachments_visit
             ON visit_attachments(visit_id)
         """)
+        # =====================================
+        # APPOINTMENTS
+        # =====================================
 
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS appointments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                patient_id INTEGER NOT NULL,
+                appointment_date TEXT NOT NULL,
+                start_time TEXT NOT NULL,
+                end_time TEXT NOT NULL,
+                dentist_name TEXT,
+                appointment_type TEXT NOT NULL DEFAULT 'كشف',
+                status TEXT NOT NULL DEFAULT 'محجوز',
+                notes TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY(patient_id) REFERENCES patients(id)
+            )
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_appointments_date
+            ON appointments(appointment_date, start_time)
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_appointments_patient
+            ON appointments(patient_id)
+        """)
+
+        # Update database schema version
+        connection.execute("""
+            UPDATE schema_info
+            SET version = 4
+            WHERE id = 1 AND version < 4
+        """)
         # =====================================
         # ODONTOGRAM - CURRENT RECORDS
         # =====================================
