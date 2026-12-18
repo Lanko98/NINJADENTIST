@@ -321,14 +321,76 @@ def initialize_database():
             )
         """)
 
+
+        # =====================================
+        # TREATMENT PLANS
+        # =====================================
+
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS treatment_plans (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                patient_id INTEGER NOT NULL,
+                plan_title TEXT NOT NULL,
+                diagnosis TEXT,
+                dentist_name TEXT,
+                created_date TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'مسودة',
+                total_estimated REAL NOT NULL DEFAULT 0,
+                notes TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY(patient_id)
+                    REFERENCES patients(id)
+            )
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_treatment_plans_patient
+            ON treatment_plans(patient_id)
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_treatment_plans_status
+            ON treatment_plans(status)
+        """)
+
+        # =====================================
+        # TREATMENT PLAN ITEMS
+        # =====================================
+
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS treatment_plan_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                plan_id INTEGER NOT NULL,
+                tooth_number TEXT,
+                procedure_name TEXT NOT NULL,
+                description TEXT,
+                priority TEXT DEFAULT 'عادي',
+                status TEXT NOT NULL DEFAULT 'مخطط',
+                estimated_cost REAL NOT NULL DEFAULT 0,
+                sequence INTEGER NOT NULL DEFAULT 0,
+                notes TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY(plan_id)
+                    REFERENCES treatment_plans(id)
+            )
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_plan_items_plan
+            ON treatment_plan_items(plan_id, sequence)
+        """)
+
+        
         # =====================================
         # DATABASE VERSION UPDATE
         # =====================================
 
         connection.execute("""
             UPDATE schema_info
-            SET version = 4
-            WHERE id = 1 AND version < 4
+           SET version = 5
+           WHERE id = 1 AND version < 5
         """)
 
         connection.commit()
