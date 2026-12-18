@@ -1,1 +1,1 @@
-
+"""Ninja Dentist licensing package."""
