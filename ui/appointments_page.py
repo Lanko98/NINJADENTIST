@@ -894,4 +894,3 @@ class AppointmentsPage(QWidget):
         self.table.clearSelection()
 
         self.save_button.setText("حفظ الموعد")
-
