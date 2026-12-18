@@ -282,7 +282,44 @@ def initialize_database():
                 surface_code
             )
         """)
+        
+        # =====================================
+        # APPOINTMENTS
+        # =====================================
 
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS appointments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                patient_id INTEGER NOT NULL,
+                appointment_date TEXT NOT NULL,
+                start_time TEXT NOT NULL,
+                end_time TEXT NOT NULL,
+                dentist_name TEXT,
+                appointment_type TEXT NOT NULL DEFAULT 'كشف',
+                status TEXT NOT NULL DEFAULT 'محجوز',
+                notes TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY(patient_id) REFERENCES patients(id)
+            )
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_appointments_date
+            ON appointments(appointment_date, start_time)
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_appointments_patient
+            ON appointments(patient_id)
+        """)
+
+        connection.execute("""
+            UPDATE schema_info
+            SET version = 4
+            WHERE id = 1 AND version < 4
+        """)
+        
         # Database version update
         connection.execute("""
             UPDATE schema_info
