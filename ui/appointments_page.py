@@ -1,14 +1,25 @@
+
 """Ninja Dentist - Appointments Management Module."""
 
-from datetime import datetime
-
-from PySide6.QtCore import Qt, QDate, QTime
+from PySide6.QtCore import Qt, QDate, QTime, QSignalBlocker
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QFormLayout,
-    QGroupBox, QLabel, QPushButton, QComboBox,
-    QDateEdit, QTimeEdit, QLineEdit, QTextEdit,
-    QTableWidget, QTableWidgetItem, QHeaderView,
-    QMessageBox, QAbstractItemView
+    QWidget,
+    QVBoxLayout,
+    QHBoxLayout,
+    QFormLayout,
+    QGroupBox,
+    QLabel,
+    QPushButton,
+    QComboBox,
+    QDateEdit,
+    QTimeEdit,
+    QLineEdit,
+    QTextEdit,
+    QTableWidget,
+    QTableWidgetItem,
+    QHeaderView,
+    QMessageBox,
+    QAbstractItemView,
 )
 
 from database.db import get_connection
@@ -19,7 +30,7 @@ APPOINTMENT_TYPES = [
     "جلسة علاج",
     "متابعة",
     "طوارئ",
-    "استشارة"
+    "استشارة",
 ]
 
 APPOINTMENT_STATUSES = [
@@ -28,8 +39,10 @@ APPOINTMENT_STATUSES = [
     "بدأ الكشف",
     "اكتمل",
     "أُلغي",
-    "لم يحضر"
+    "لم يحضر",
 ]
+
+CANCELLED_STATUS = "أُلغي"
 
 
 class AppointmentsPage(QWidget):
@@ -38,6 +51,7 @@ class AppointmentsPage(QWidget):
         super().__init__(parent)
 
         self.selected_appointment_id = None
+        self.all_dates_mode = False
 
         self.build_ui()
         self.load_patients()
@@ -48,6 +62,7 @@ class AppointmentsPage(QWidget):
     # =========================================
 
     def build_ui(self):
+
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(18, 18, 18, 18)
         main_layout.setSpacing(12)
@@ -65,6 +80,7 @@ class AppointmentsPage(QWidget):
         main_layout.addWidget(subtitle)
 
         # Appointment form
+
         form_group = QGroupBox("بيانات الموعد")
         form_layout = QFormLayout(form_group)
         form_layout.setSpacing(10)
@@ -122,6 +138,7 @@ class AppointmentsPage(QWidget):
         main_layout.addWidget(form_group)
 
         # Buttons
+
         buttons_layout = QHBoxLayout()
 
         self.save_button = QPushButton("حفظ الموعد")
@@ -144,23 +161,29 @@ class AppointmentsPage(QWidget):
         main_layout.addLayout(buttons_layout)
 
         # Search and date filter
+
         filter_layout = QHBoxLayout()
 
         self.search_input = QLineEdit()
         self.search_input.setPlaceholderText(
             "بحث باسم المريض أو رقم الهاتف أو الطبيب..."
         )
-        self.search_input.textChanged.connect(self.load_appointments)
+        self.search_input.textChanged.connect(
+            self.load_appointments
+        )
 
         self.filter_date = QDateEdit()
         self.filter_date.setCalendarPopup(True)
         self.filter_date.setDisplayFormat("yyyy-MM-dd")
         self.filter_date.setDate(QDate.currentDate())
-        self.filter_date.dateChanged.connect(self.load_appointments)
+
+        self.filter_date.dateChanged.connect(
+            self.on_filter_date_changed
+        )
 
         self.all_dates_button = QPushButton("عرض كل التواريخ")
         self.all_dates_button.clicked.connect(
-            lambda: self.load_appointments(all_dates=True)
+            self.toggle_all_dates
         )
 
         filter_layout.addWidget(self.search_input, 3)
@@ -171,8 +194,10 @@ class AppointmentsPage(QWidget):
         main_layout.addLayout(filter_layout)
 
         # Appointments table
+
         self.table = QTableWidget()
         self.table.setColumnCount(8)
+
         self.table.setHorizontalHeaderLabels([
             "التاريخ",
             "من",
@@ -181,15 +206,17 @@ class AppointmentsPage(QWidget):
             "الهاتف",
             "الطبيب",
             "نوع الموعد",
-            "الحالة"
+            "الحالة",
         ])
 
         self.table.setSelectionBehavior(
             QAbstractItemView.SelectionBehavior.SelectRows
         )
+
         self.table.setSelectionMode(
             QAbstractItemView.SelectionMode.SingleSelection
         )
+
         self.table.setEditTriggers(
             QAbstractItemView.EditTrigger.NoEditTriggers
         )
@@ -197,6 +224,7 @@ class AppointmentsPage(QWidget):
         self.table.horizontalHeader().setSectionResizeMode(
             QHeaderView.ResizeMode.Stretch
         )
+
         self.table.verticalHeader().setVisible(False)
         self.table.setAlternatingRowColors(True)
 
@@ -210,6 +238,7 @@ class AppointmentsPage(QWidget):
         self.summary_label.setStyleSheet(
             "font-weight: bold; padding: 5px;"
         )
+
         main_layout.addWidget(self.summary_label)
 
     # =========================================
@@ -217,28 +246,40 @@ class AppointmentsPage(QWidget):
     # =========================================
 
     def load_patients(self):
+
         self.patient_combo.clear()
 
-        with get_connection() as connection:
-            patients = connection.execute("""
-                SELECT id, patient_code, full_name, phone
-                FROM patients
-                WHERE is_active = 1
-                ORDER BY full_name
-            """).fetchall()
+        try:
+            with get_connection() as connection:
 
-        for patient in patients:
-            display_name = (
-                f"{patient['full_name']} "
-                f"({patient['patient_code']})"
-            )
+                patients = connection.execute("""
+                    SELECT id, patient_code, full_name, phone
+                    FROM patients
+                    WHERE is_active = 1
+                    ORDER BY full_name
+                """).fetchall()
 
-            if patient["phone"]:
-                display_name += f" - {patient['phone']}"
+            for patient in patients:
 
-            self.patient_combo.addItem(
-                display_name,
-                patient["id"]
+                display_name = (
+                    f"{patient['full_name']} "
+                    f"({patient['patient_code']})"
+                )
+
+                if patient["phone"]:
+                    display_name += f" - {patient['phone']}"
+
+                self.patient_combo.addItem(
+                    display_name,
+                    patient["id"]
+                )
+
+        except Exception as error:
+
+            QMessageBox.critical(
+                self,
+                "خطأ",
+                f"تعذر تحميل قائمة المرضى:\n{error}"
             )
 
     # =========================================
@@ -246,8 +287,13 @@ class AppointmentsPage(QWidget):
     # =========================================
 
     def write_audit_log(
-        self, connection, action, appointment_id, details
+        self,
+        connection,
+        action,
+        appointment_id,
+        details
     ):
+
         connection.execute("""
             INSERT INTO audit_log (
                 action,
@@ -264,35 +310,64 @@ class AppointmentsPage(QWidget):
         ))
 
     # =========================================
+    # FILTER CONTROL
+    # =========================================
+
+    def toggle_all_dates(self):
+
+        self.all_dates_mode = not self.all_dates_mode
+
+        if self.all_dates_mode:
+            self.all_dates_button.setText("عرض تاريخ محدد")
+        else:
+            self.all_dates_button.setText("عرض كل التواريخ")
+
+        self.load_appointments()
+
+    def on_filter_date_changed(self, date):
+
+        self.all_dates_mode = False
+        self.all_dates_button.setText("عرض كل التواريخ")
+
+        self.load_appointments()
+
+    # =========================================
     # VALIDATION
     # =========================================
 
     def validate_form(self):
+
         if self.patient_combo.currentData() is None:
+
             QMessageBox.warning(
                 self,
                 "بيانات ناقصة",
                 "يجب اختيار المريض."
             )
+
             return False
 
         start = self.start_time.time()
         end = self.end_time.time()
 
         if end <= start:
+
             QMessageBox.warning(
                 self,
                 "توقيت غير صحيح",
                 "وقت نهاية الموعد يجب أن يكون بعد وقت البداية."
             )
+
             return False
 
         if not self.dentist_input.text().strip():
+
             QMessageBox.warning(
                 self,
                 "بيانات ناقصة",
                 "يرجى إدخال اسم الطبيب المسؤول."
             )
+
             return False
 
         return True
@@ -302,20 +377,33 @@ class AppointmentsPage(QWidget):
     # =========================================
 
     def has_time_conflict(self):
+
+        # الموعد الملغي لا يحجز وقت الطبيب
+
+        if self.status_combo.currentText() == CANCELLED_STATUS:
+            return False
+
         appointment_date = self.appointment_date.date().toString(
             "yyyy-MM-dd"
         )
+
         start = self.start_time.time().toString("HH:mm")
         end = self.end_time.time().toString("HH:mm")
+
         dentist = self.dentist_input.text().strip()
 
         with get_connection() as connection:
+
             query = """
                 SELECT id
                 FROM appointments
                 WHERE appointment_date = ?
-                  AND dentist_name = ?
-                  AND status != 'أُلغي'
+
+                  AND LOWER(TRIM(COALESCE(dentist_name, '')))
+                      = LOWER(TRIM(?))
+
+                  AND status != ?
+
                   AND start_time < ?
                   AND end_time > ?
             """
@@ -323,16 +411,19 @@ class AppointmentsPage(QWidget):
             params = [
                 appointment_date,
                 dentist,
+                CANCELLED_STATUS,
                 end,
-                start
+                start,
             ]
 
             if self.selected_appointment_id is not None:
+
                 query += " AND id != ?"
                 params.append(self.selected_appointment_id)
 
             conflict = connection.execute(
-                query, params
+                query,
+                params
             ).fetchone()
 
         return conflict is not None
@@ -342,32 +433,39 @@ class AppointmentsPage(QWidget):
     # =========================================
 
     def save_appointment(self):
+
         if not self.validate_form():
             return
 
-        if self.has_time_conflict():
-            QMessageBox.warning(
-                self,
-                "تعارض في المواعيد",
-                "يوجد موعد آخر للطبيب نفسه في توقيت متداخل.\n"
-                "يرجى اختيار توقيت مختلف."
-            )
-            return
-
-        patient_id = self.patient_combo.currentData()
-
-        appointment_date = self.appointment_date.date().toString(
-            "yyyy-MM-dd"
-        )
-        start = self.start_time.time().toString("HH:mm")
-        end = self.end_time.time().toString("HH:mm")
-
-        dentist = self.dentist_input.text().strip()
-        appointment_type = self.type_combo.currentText()
-        status = self.status_combo.currentText()
-        notes = self.notes_input.toPlainText().strip()
-
         try:
+
+            if self.has_time_conflict():
+
+                QMessageBox.warning(
+                    self,
+                    "تعارض في المواعيد",
+                    "يوجد موعد آخر للطبيب نفسه في توقيت متداخل.\n"
+                    "يرجى اختيار توقيت مختلف."
+                )
+
+                return
+
+            patient_id = self.patient_combo.currentData()
+
+            appointment_date = self.appointment_date.date().toString(
+                "yyyy-MM-dd"
+            )
+
+            start = self.start_time.time().toString("HH:mm")
+            end = self.end_time.time().toString("HH:mm")
+
+            dentist = self.dentist_input.text().strip()
+
+            appointment_type = self.type_combo.currentText()
+            status = self.status_combo.currentText()
+
+            notes = self.notes_input.toPlainText().strip()
+
             with get_connection() as connection:
 
                 if self.selected_appointment_id is None:
@@ -392,7 +490,7 @@ class AppointmentsPage(QWidget):
                         dentist,
                         appointment_type,
                         status,
-                        notes
+                        notes,
                     ))
 
                     appointment_id = cursor.lastrowid
@@ -432,7 +530,7 @@ class AppointmentsPage(QWidget):
                         appointment_type,
                         status,
                         notes,
-                        appointment_id
+                        appointment_id,
                     ))
 
                     self.write_audit_log(
@@ -454,6 +552,7 @@ class AppointmentsPage(QWidget):
             self.load_appointments()
 
         except Exception as error:
+
             QMessageBox.critical(
                 self,
                 "خطأ",
@@ -464,7 +563,8 @@ class AppointmentsPage(QWidget):
     # LOAD APPOINTMENTS
     # =========================================
 
-    def load_appointments(self, *args, all_dates=False):
+    def load_appointments(self, *args):
+
         search_text = self.search_input.text().strip()
 
         query = """
@@ -480,21 +580,32 @@ class AppointmentsPage(QWidget):
                 a.status,
                 a.patient_id,
                 a.notes
+
             FROM appointments a
-            INNER JOIN patients p ON p.id = a.patient_id
+
+            INNER JOIN patients p
+                ON p.id = a.patient_id
+
             WHERE 1 = 1
         """
 
         params = []
 
-        if not all_dates:
+        # Date filter
+
+        if not self.all_dates_mode:
+
             selected_date = self.filter_date.date().toString(
                 "yyyy-MM-dd"
             )
+
             query += " AND a.appointment_date = ?"
             params.append(selected_date)
 
+        # Search filter
+
         if search_text:
+
             query += """
                 AND (
                     p.full_name LIKE ?
@@ -502,11 +613,13 @@ class AppointmentsPage(QWidget):
                     OR a.dentist_name LIKE ?
                 )
             """
+
             search_value = f"%{search_text}%"
+
             params.extend([
                 search_value,
                 search_value,
-                search_value
+                search_value,
             ])
 
         query += """
@@ -516,14 +629,22 @@ class AppointmentsPage(QWidget):
         """
 
         try:
+
             with get_connection() as connection:
+
                 appointments = connection.execute(
-                    query, params
+                    query,
+                    params
                 ).fetchall()
+
+            # Prevent selection events while refreshing
+
+            self.table.blockSignals(True)
 
             self.table.setRowCount(0)
 
             for appointment in appointments:
+
                 row = self.table.rowCount()
                 self.table.insertRow(row)
 
@@ -535,28 +656,40 @@ class AppointmentsPage(QWidget):
                     appointment["phone"] or "",
                     appointment["dentist_name"] or "",
                     appointment["appointment_type"],
-                    appointment["status"]
+                    appointment["status"],
                 ]
 
                 for column, value in enumerate(values):
+
                     item = QTableWidgetItem(str(value))
+
                     item.setTextAlignment(
                         Qt.AlignmentFlag.AlignCenter
                     )
 
                     if column == 0:
+
                         item.setData(
                             Qt.ItemDataRole.UserRole,
                             appointment["id"]
                         )
 
-                    self.table.setItem(row, column, item)
+                    self.table.setItem(
+                        row,
+                        column,
+                        item
+                    )
+
+            self.table.blockSignals(False)
 
             self.summary_label.setText(
                 f"عدد المواعيد: {len(appointments)}"
             )
 
         except Exception as error:
+
+            self.table.blockSignals(False)
+
             QMessageBox.critical(
                 self,
                 "خطأ",
@@ -568,12 +701,14 @@ class AppointmentsPage(QWidget):
     # =========================================
 
     def on_table_selection_changed(self):
+
         selected_rows = self.table.selectionModel().selectedRows()
 
         if not selected_rows:
             return
 
         row = selected_rows[0].row()
+
         item = self.table.item(row, 0)
 
         if item is None:
@@ -587,7 +722,9 @@ class AppointmentsPage(QWidget):
             return
 
         try:
+
             with get_connection() as connection:
+
                 appointment = connection.execute("""
                     SELECT *
                     FROM appointments
@@ -606,21 +743,29 @@ class AppointmentsPage(QWidget):
             if patient_index >= 0:
                 self.patient_combo.setCurrentIndex(patient_index)
 
-            date_value = QDate.fromString(
-                appointment["appointment_date"],
-                "yyyy-MM-dd"
-            )
-            self.appointment_date.setDate(date_value)
+            # Block date signal to avoid changing the active filter
+            # while loading the selected appointment.
+
+            with QSignalBlocker(self.appointment_date):
+
+                date_value = QDate.fromString(
+                    appointment["appointment_date"],
+                    "yyyy-MM-dd"
+                )
+
+                self.appointment_date.setDate(date_value)
 
             self.start_time.setTime(
                 QTime.fromString(
-                    appointment["start_time"], "HH:mm"
+                    appointment["start_time"],
+                    "HH:mm"
                 )
             )
 
             self.end_time.setTime(
                 QTime.fromString(
-                    appointment["end_time"], "HH:mm"
+                    appointment["end_time"],
+                    "HH:mm"
                 )
             )
 
@@ -643,6 +788,7 @@ class AppointmentsPage(QWidget):
             self.save_button.setText("تحديث الموعد")
 
         except Exception as error:
+
             QMessageBox.warning(
                 self,
                 "خطأ",
@@ -654,12 +800,15 @@ class AppointmentsPage(QWidget):
     # =========================================
 
     def cancel_appointment(self):
+
         if self.selected_appointment_id is None:
+
             QMessageBox.warning(
                 self,
                 "تنبيه",
                 "اختر موعداً من الجدول أولاً."
             )
+
             return
 
         answer = QMessageBox.question(
@@ -672,19 +821,26 @@ class AppointmentsPage(QWidget):
             return
 
         try:
+
+            appointment_id = self.selected_appointment_id
+
             with get_connection() as connection:
+
                 connection.execute("""
                     UPDATE appointments
                     SET
-                        status = 'أُلغي',
+                        status = ?,
                         updated_at = CURRENT_TIMESTAMP
                     WHERE id = ?
-                """, (self.selected_appointment_id,))
+                """, (
+                    CANCELLED_STATUS,
+                    appointment_id,
+                ))
 
                 self.write_audit_log(
                     connection,
                     "CANCEL",
-                    self.selected_appointment_id,
+                    appointment_id,
                     "تم إلغاء الموعد"
                 )
 
@@ -698,6 +854,7 @@ class AppointmentsPage(QWidget):
             )
 
         except Exception as error:
+
             QMessageBox.critical(
                 self,
                 "خطأ",
@@ -709,17 +866,32 @@ class AppointmentsPage(QWidget):
     # =========================================
 
     def clear_form(self):
+
         self.selected_appointment_id = None
 
         self.patient_combo.setCurrentIndex(0)
-        self.appointment_date.setDate(QDate.currentDate())
-        self.start_time.setTime(QTime(10, 0))
-        self.end_time.setTime(QTime(10, 30))
+
+        self.appointment_date.setDate(
+            QDate.currentDate()
+        )
+
+        self.start_time.setTime(
+            QTime(10, 0)
+        )
+
+        self.end_time.setTime(
+            QTime(10, 30)
+        )
 
         self.dentist_input.clear()
+
         self.type_combo.setCurrentIndex(0)
+
         self.status_combo.setCurrentText("محجوز")
+
         self.notes_input.clear()
 
         self.table.clearSelection()
+
         self.save_button.setText("حفظ الموعد")
+
