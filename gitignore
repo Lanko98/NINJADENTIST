@@ -1,0 +1,4 @@
+# Ninja Dentist private license keys
+ninja_license_keys/
+*.pem
+license.txt
