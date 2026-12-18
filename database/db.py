@@ -189,6 +189,7 @@ def initialize_database():
             CREATE INDEX IF NOT EXISTS idx_attachments_visit
             ON visit_attachments(visit_id)
         """)
+        
         # =====================================
         # APPOINTMENTS
         # =====================================
@@ -226,6 +227,7 @@ def initialize_database():
             SET version = 4
             WHERE id = 1 AND version < 4
         """)
+        
         # =====================================
         # ODONTOGRAM - CURRENT RECORDS
         # =====================================
