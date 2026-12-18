@@ -1,4 +1,6 @@
+
 from ui.odontogram_page import OdontogramPage
+from ui.appointments_page import AppointmentsPage
 
 from PySide6.QtWidgets import (
     QMainWindow,
@@ -95,8 +97,6 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(12, 18, 12, 12)
         layout.setSpacing(5)
 
-        # Brand
-
         brand = QLabel("NINJA DENTIST")
         brand.setObjectName("Brand")
         brand.setAlignment(Qt.AlignCenter)
@@ -109,17 +109,18 @@ class MainWindow(QMainWindow):
         layout.addWidget(subtitle)
         layout.addSpacing(12)
 
-        # Scrollable Navigation
-
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.NoFrame)
+
         scroll.setHorizontalScrollBarPolicy(
             Qt.ScrollBarAlwaysOff
         )
+
         scroll.setVerticalScrollBarPolicy(
             Qt.ScrollBarAsNeeded
         )
+
         scroll.setStyleSheet(
             "QScrollArea { background: transparent; border: none; }"
         )
@@ -167,8 +168,6 @@ class MainWindow(QMainWindow):
         scroll.setWidget(menu_container)
         layout.addWidget(scroll, 1)
 
-        # Developer Information
-
         separator = QFrame()
         separator.setFrameShape(QFrame.HLine)
         separator.setStyleSheet(
@@ -192,8 +191,6 @@ class MainWindow(QMainWindow):
         layout.addWidget(developer_title)
         layout.addWidget(developer_name)
         layout.addWidget(developer_brand)
-
-        # Facebook Link
 
         facebook_button = QPushButton(
             "تابعنا على Facebook"
@@ -229,8 +226,6 @@ class MainWindow(QMainWindow):
         )
 
         layout.addWidget(facebook_button)
-
-        # Version
 
         version = QLabel(f"Version {APP_VERSION}")
         version.setObjectName("BrandSubtitle")
@@ -284,7 +279,6 @@ class MainWindow(QMainWindow):
         self.add_dashboard()
 
         placeholder_pages = {
-            "appointments": "إدارة المواعيد",
             "treatment": "خطط العلاج",
             "finance": "الحسابات والمالية",
             "insurance": "التأمين والتعاقدات",
@@ -303,6 +297,12 @@ class MainWindow(QMainWindow):
         patients_page = PatientsPage()
         self.stack.addWidget(patients_page)
         self.pages["patients"] = patients_page
+
+        # Appointments Page
+
+        appointments_page = AppointmentsPage()
+        self.stack.addWidget(appointments_page)
+        self.pages["appointments"] = appointments_page
 
         # Medical Records Page
 
@@ -480,7 +480,7 @@ class MainWindow(QMainWindow):
         titles = {
             "dashboard": "الرئيسية",
             "patients": "إدارة المرضى",
-            "appointments": "المواعيد",
+            "appointments": "المواعيد والحجوزات",
             "medical": "الملف الطبي",
             "clinical_visits": "الزيارات الإكلينيكية",
             "odontogram": "مخطط الأسنان",
@@ -509,4 +509,3 @@ class MainWindow(QMainWindow):
             )
 
             self.clinic_name_label.setText(name)
-
