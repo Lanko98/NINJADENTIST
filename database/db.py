@@ -34,7 +34,10 @@ def initialize_database():
 
     with get_connection() as connection:
 
-        # Database version
+        # =====================================
+        # DATABASE VERSION
+        # =====================================
+
         connection.execute("""
             CREATE TABLE IF NOT EXISTS schema_info (
                 id INTEGER PRIMARY KEY,
@@ -47,7 +50,10 @@ def initialize_database():
             VALUES (1, 1)
         """)
 
-        # Clinic settings
+        # =====================================
+        # CLINIC SETTINGS
+        # =====================================
+
         connection.execute("""
             CREATE TABLE IF NOT EXISTS clinic_settings (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -57,7 +63,10 @@ def initialize_database():
             )
         """)
 
-        # Audit log
+        # =====================================
+        # AUDIT LOG
+        # =====================================
+
         connection.execute("""
             CREATE TABLE IF NOT EXISTS audit_log (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -69,7 +78,10 @@ def initialize_database():
             )
         """)
 
-        # Patients
+        # =====================================
+        # PATIENTS
+        # =====================================
+
         connection.execute("""
             CREATE TABLE IF NOT EXISTS patients (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -96,7 +108,10 @@ def initialize_database():
             ON patients(phone)
         """)
 
-        # General medical history
+        # =====================================
+        # GENERAL MEDICAL HISTORY
+        # =====================================
+
         connection.execute("""
             CREATE TABLE IF NOT EXISTS patient_medical_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -115,7 +130,10 @@ def initialize_database():
             )
         """)
 
-        # Dental history
+        # =====================================
+        # DENTAL HISTORY
+        # =====================================
+
         connection.execute("""
             CREATE TABLE IF NOT EXISTS patient_dental_history (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -134,7 +152,10 @@ def initialize_database():
             )
         """)
 
-        # Clinical visits
+        # =====================================
+        # CLINICAL VISITS
+        # =====================================
+
         connection.execute("""
             CREATE TABLE IF NOT EXISTS clinical_visits (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -170,7 +191,10 @@ def initialize_database():
             ON clinical_visits(visit_date)
         """)
 
-        # Visit attachments
+        # =====================================
+        # VISIT ATTACHMENTS
+        # =====================================
+
         connection.execute("""
             CREATE TABLE IF NOT EXISTS visit_attachments (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -189,7 +213,7 @@ def initialize_database():
             CREATE INDEX IF NOT EXISTS idx_attachments_visit
             ON visit_attachments(visit_id)
         """)
-        
+
         # =====================================
         # APPOINTMENTS
         # =====================================
@@ -207,7 +231,8 @@ def initialize_database():
                 notes TEXT,
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY(patient_id) REFERENCES patients(id)
+                FOREIGN KEY(patient_id)
+                REFERENCES patients(id)
             )
         """)
 
@@ -221,39 +246,23 @@ def initialize_database():
             ON appointments(patient_id)
         """)
 
-        # Update database schema version
-        connection.execute("""
-            UPDATE schema_info
-            SET version = 4
-            WHERE id = 1 AND version < 4
-        """)
-        
         # =====================================
         # ODONTOGRAM - CURRENT RECORDS
         # =====================================
 
         connection.execute("""
             CREATE TABLE IF NOT EXISTS odontogram_records (
-
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-
                 patient_id INTEGER NOT NULL,
-
                 dentition TEXT NOT NULL,
                 tooth_number TEXT NOT NULL,
-
                 surface_code TEXT NOT NULL DEFAULT 'TOOTH',
-
                 condition TEXT NOT NULL,
                 notes TEXT,
-
                 dentist_name TEXT,
-
                 updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-
                 FOREIGN KEY(patient_id)
                 REFERENCES patients(id),
-
                 UNIQUE (
                     patient_id,
                     dentition,
@@ -282,26 +291,17 @@ def initialize_database():
 
         connection.execute("""
             CREATE TABLE IF NOT EXISTS odontogram_history (
-
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-
                 patient_id INTEGER NOT NULL,
-
                 dentition TEXT NOT NULL,
                 tooth_number TEXT NOT NULL,
-
                 surface_code TEXT NOT NULL,
-
                 old_condition TEXT,
                 new_condition TEXT NOT NULL,
-
                 old_notes TEXT,
                 new_notes TEXT,
-
                 dentist_name TEXT,
-
                 changed_at TEXT DEFAULT CURRENT_TIMESTAMP,
-
                 FOREIGN KEY(patient_id)
                 REFERENCES patients(id)
             )
@@ -320,53 +320,23 @@ def initialize_database():
                 surface_code
             )
         """)
-        
+
         # =====================================
-        # APPOINTMENTS
+        # DATABASE VERSION UPDATE
         # =====================================
-
-        connection.execute("""
-            CREATE TABLE IF NOT EXISTS appointments (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                patient_id INTEGER NOT NULL,
-                appointment_date TEXT NOT NULL,
-                start_time TEXT NOT NULL,
-                end_time TEXT NOT NULL,
-                dentist_name TEXT,
-                appointment_type TEXT NOT NULL DEFAULT 'كشف',
-                status TEXT NOT NULL DEFAULT 'محجوز',
-                notes TEXT,
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY(patient_id) REFERENCES patients(id)
-            )
-        """)
-
-        connection.execute("""
-            CREATE INDEX IF NOT EXISTS idx_appointments_date
-            ON appointments(appointment_date, start_time)
-        """)
-
-        connection.execute("""
-            CREATE INDEX IF NOT EXISTS idx_appointments_patient
-            ON appointments(patient_id)
-        """)
 
         connection.execute("""
             UPDATE schema_info
             SET version = 4
             WHERE id = 1 AND version < 4
         """)
-        
-        # Database version update
-        connection.execute("""
-            UPDATE schema_info
-            SET version = 3
-            WHERE id = 1 AND version < 3
-        """)
 
         connection.commit()
 
+
+# =====================================
+# SAVE CLINIC SETTING
+# =====================================
 
 def save_setting(key, value):
 
@@ -388,6 +358,10 @@ def save_setting(key, value):
 
         connection.commit()
 
+
+# =====================================
+# GET CLINIC SETTING
+# =====================================
 
 def get_setting(key, default=""):
 
