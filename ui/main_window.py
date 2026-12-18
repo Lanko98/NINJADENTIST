@@ -1,3 +1,4 @@
+
 from ui.treatment_plans_page import TreatmentPlansPage
 from ui.odontogram_page import OdontogramPage
 from ui.appointments_page import AppointmentsPage
@@ -320,6 +321,12 @@ class MainWindow(QMainWindow):
         odontogram_page = OdontogramPage()
         self.stack.addWidget(odontogram_page)
         self.pages["odontogram"] = odontogram_page
+
+        # Treatment Plans Page
+
+        treatment_page = TreatmentPlansPage()
+        self.stack.addWidget(treatment_page)
+        self.pages["treatment"] = treatment_page
 
         # Clinic Settings Page
 
