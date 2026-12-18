@@ -1,4 +1,4 @@
-
+from ui.treatment_plans_page import TreatmentPlansPage
 from ui.odontogram_page import OdontogramPage
 from ui.appointments_page import AppointmentsPage
 
@@ -279,7 +279,6 @@ class MainWindow(QMainWindow):
         self.add_dashboard()
 
         placeholder_pages = {
-            "treatment": "خطط العلاج",
             "finance": "الحسابات والمالية",
             "insurance": "التأمين والتعاقدات",
             "inventory": "المخازن",
