@@ -329,7 +329,7 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(treatment_page)
         self.pages["treatment"] = treatment_page
 
-        # Clinic Settings Page
+        # Finance & Treasury Pages
 
         finance_page = FinancePage()
         self.stack.addWidget(finance_page)
@@ -338,6 +338,8 @@ class MainWindow(QMainWindow):
         treasury_page = TreasuryPage()
         self.stack.addWidget(treasury_page)
         self.pages["treasury"] = treasury_page
+
+        # Clinic Settings Page
 
         settings_page = ClinicSetupPage()
         self.stack.addWidget(settings_page)
@@ -500,6 +502,8 @@ class MainWindow(QMainWindow):
             "clinical_visits": "الزيارات الإكلينيكية",
             "odontogram": "مخطط الأسنان",
             "treatment": "خطط العلاج",
+            "finance": "الحسابات والمالية",
+            "treasury": "الخزينة",
             "insurance": "التأمين والتعاقدات",
             "inventory": "المخازن",
             "employees": "الأطباء والموظفون",
