@@ -1,4 +1,3 @@
-
 """Ninja Dentist - Appointments Management Module."""
 
 from PySide6.QtCore import Qt, QDate, QTime, QSignalBlocker
@@ -564,10 +563,10 @@ class AppointmentsPage(QWidget):
     # =========================================
 
         def load_appointments(self, *args):
-    self.selected_appointment_id = None
-    self.save_button.setText("حفظ الموعد")
+            self.selected_appointment_id = None
+            self.save_button.setText("حفظ الموعد")
 
-    search_text = self.search_input.text().strip()
+            search_text = self.search_input.text().strip()
 
         query = """
             SELECT
