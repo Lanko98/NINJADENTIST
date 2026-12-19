@@ -1,4 +1,3 @@
-
 import os
 import sqlite3
 from pathlib import Path
@@ -6,7 +5,7 @@ from pathlib import Path
 
 APP_FOLDER = "NinjaDentist"
 DATABASE_NAME = "ninja_dentist.db"
-DATABASE_VERSION = 8
+DATABASE_VERSION = 9
 
 
 # =====================================================
@@ -675,6 +674,61 @@ def _create_insurance_tables(connection):
     """)
 
 
+def _create_inventory_tables(connection):
+    # =================================================
+    # INVENTORY ITEMS
+    # =================================================
+
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS inventory_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            item_code TEXT UNIQUE NOT NULL,
+            name TEXT NOT NULL,
+            category TEXT DEFAULT 'عام',
+            unit TEXT DEFAULT 'قطعة',
+            current_stock REAL NOT NULL DEFAULT 0,
+            reorder_level REAL NOT NULL DEFAULT 5,
+            unit_cost REAL NOT NULL DEFAULT 0,
+            expiry_date TEXT,
+            supplier_name TEXT,
+            notes TEXT,
+            is_active INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    connection.execute("""
+        CREATE INDEX IF NOT EXISTS idx_inventory_items_name
+        ON inventory_items(name)
+    """)
+
+    # =================================================
+    # INVENTORY TRANSACTIONS
+    # =================================================
+
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS inventory_transactions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            item_id INTEGER NOT NULL,
+            tx_date TEXT NOT NULL DEFAULT (date('now')),
+            tx_type TEXT NOT NULL, -- 'توريد' | 'صرف' | 'تسوية'
+            quantity REAL NOT NULL,
+            unit_cost REAL NOT NULL DEFAULT 0,
+            total_cost REAL NOT NULL DEFAULT 0,
+            reference_number TEXT,
+            notes TEXT,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(item_id) REFERENCES inventory_items(id) ON DELETE RESTRICT
+        )
+    """)
+
+    connection.execute("""
+        CREATE INDEX IF NOT EXISTS idx_inventory_tx_item_date
+        ON inventory_transactions(item_id, tx_date)
+    """)
+
+
 def _apply_safe_migrations(connection):
     """
     إضافة الأعمدة الجديدة للجداول الموجودة مسبقاً
@@ -692,21 +746,11 @@ def _apply_safe_migrations(connection):
         "patients",
         "appointments",
         "clinical_visits",
-        "treatment_plans",
-        "invoices",
-        "insurance_companies",
-        "patient_insurance_policies",
-        "insurance_claims",
     ):
-        if table in {
-            "patients",
-            "appointments",
-            "clinical_visits",
-        }:
-            _add_column_if_missing(
-                connection, table, "updated_at",
-                "TEXT DEFAULT CURRENT_TIMESTAMP"
-            )
+        _add_column_if_missing(
+            connection, table, "updated_at",
+            "TEXT DEFAULT CURRENT_TIMESTAMP"
+        )
 
     # ضمان حقول التأمين في حالة وجود نسخة قديمة من الجداول
     _add_column_if_missing(
@@ -728,6 +772,25 @@ def _apply_safe_migrations(connection):
         "INTEGER NOT NULL DEFAULT 1"
     )
 
+    # ضمان حقول المخازن في حالة وجود نسخة قديمة من الجداول
+    _add_column_if_missing(
+        connection, "inventory_items", "expiry_date", "TEXT"
+    )
+
+    _add_column_if_missing(
+        connection, "inventory_items", "supplier_name", "TEXT"
+    )
+
+    _add_column_if_missing(
+        connection, "inventory_items", "is_active",
+        "INTEGER NOT NULL DEFAULT 1"
+    )
+
+    _add_column_if_missing(
+        connection, "inventory_items", "updated_at",
+        "TEXT DEFAULT CURRENT_TIMESTAMP"
+    )
+
 
 # =====================================================
 # INITIALIZE DATABASE
@@ -744,6 +807,7 @@ def initialize_database():
         _create_finance_tables(connection)
         _create_treasury_tables(connection)
         _create_insurance_tables(connection)
+        _create_inventory_tables(connection)
 
         # ترحيلات آمنة
         _apply_safe_migrations(connection)
