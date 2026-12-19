@@ -1,11 +1,13 @@
-import sys
+import faulthandler
 import os
+import sys
 import traceback
-from pathlib import Path
 from datetime import datetime
+from pathlib import Path
 
-from PySide6.QtWidgets import QApplication, QMessageBox
 from PySide6.QtCore import QLockFile, Qt
+from PySide6.QtWidgets import QApplication, QMessageBox
+
 
 def update_boot_splash(message):
     """Update the PyInstaller bootloader splash when available."""
@@ -25,43 +27,63 @@ def close_boot_splash():
         pass
 
 
+def get_fallback_data_directory():
+    app_data = os.environ.get("APPDATA")
+    if app_data:
+        return Path(app_data) / "NinjaDentist"
+    return Path.home() / "NinjaDentist"
+
+
 def write_error_log(data_directory, stage, error_details):
     try:
-        if data_directory is None:
-            data_directory = (
-                Path(os.environ.get("APPDATA", Path.home()))
-                / "NinjaDentist"
-            )
+        target_dir = Path(data_directory) if data_directory else get_fallback_data_directory()
+        target_dir.mkdir(parents=True, exist_ok=True)
 
-        data_directory = Path(data_directory)
-        data_directory.mkdir(parents=True, exist_ok=True)
-
-        log_file = data_directory / "startup_error.log"
+        log_file = target_dir / "startup_error.log"
+        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
         with open(log_file, "a", encoding="utf-8") as file:
             file.write("\n" + "=" * 60 + "\n")
-            file.write(
-                f"Date: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
-            )
+            file.write(f"Date: {timestamp}\n")
             file.write(f"Stage: {stage}\n\n")
             file.write(error_details)
             file.write("\n")
 
         return str(log_file)
-
     except Exception:
         return "تعذر إنشاء ملف سجل الأخطاء."
 
 
+def enable_crash_dump(data_directory):
+    try:
+        target_dir = Path(data_directory) if data_directory else get_fallback_data_directory()
+        target_dir.mkdir(parents=True, exist_ok=True)
+        crash_file = open(target_dir / "crash_dump.log", "a", encoding="utf-8")
+        faulthandler.enable(file=crash_file, all_threads=True)
+        return crash_file
+    except Exception:
+        return None
+
+
+def release_lock(instance_lock):
+    if instance_lock is None:
+        return
+    try:
+        if instance_lock.isLocked():
+            instance_lock.unlock()
+    except Exception:
+        pass
+
+
 def main():
     app = QApplication(sys.argv)
-
     app.setApplicationName("Ninja Dentist")
     app.setOrganizationName("Ninja Dentist")
     app.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-    
+
     instance_lock = None
     data_directory = None
+    crash_file = None
     current_stage = "بدء تشغيل البرنامج"
 
     try:
@@ -70,13 +92,14 @@ def main():
         current_stage = "تحميل وحدات قاعدة البيانات"
         update_boot_splash("جاري تحميل مكونات البرنامج...")
 
-        from database.db import initialize_database, get_data_directory
+        from database.db import get_data_directory, initialize_database
 
         current_stage = "تجهيز مجلد بيانات البرنامج"
         update_boot_splash("جاري تجهيز مجلد البيانات...")
 
         data_directory = Path(get_data_directory())
         data_directory.mkdir(parents=True, exist_ok=True)
+        crash_file = enable_crash_dump(data_directory)
 
         current_stage = "التحقق من تشغيل نسخة أخرى"
         update_boot_splash("جاري التحقق من حالة البرنامج...")
@@ -124,17 +147,22 @@ def main():
 
         close_boot_splash()
 
-        app.aboutToQuit.connect(
-            lambda: instance_lock.unlock()
-            if instance_lock is not None
-            else None
-        )
+        def cleanup():
+            release_lock(instance_lock)
+            if crash_file is not None:
+                try:
+                    crash_file.close()
+                except Exception:
+                    pass
 
-        return app.exec()
+        app.aboutToQuit.connect(cleanup)
+
+        exit_code = app.exec()
+        cleanup()
+        return exit_code
 
     except Exception:
         error_details = traceback.format_exc()
-
         log_location = write_error_log(
             data_directory,
             current_stage,
@@ -142,10 +170,11 @@ def main():
         )
 
         close_boot_splash()
+        release_lock(instance_lock)
 
-        if instance_lock is not None:
+        if crash_file is not None:
             try:
-                instance_lock.unlock()
+                crash_file.close()
             except Exception:
                 pass
 
