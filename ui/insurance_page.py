@@ -441,4 +441,212 @@ class InsurancePage(QWidget):
             vals = [
                 r["full_name"],
                 r["comp_name"],
-                r["policy_number
+                r["policy_number"],
+                r["member_id"] or "",
+                f"{float(r['annual_limit'] or 0):.2f}",
+                r["expiry_date"] or "",
+            ]
+            for col, v in enumerate(vals):
+                item = QTableWidgetItem(v)
+                item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.policies_table.setItem(row, col, item)
+
+    def save_claim(self):
+        inv_data = self.claim_invoice.currentData()
+        cid = self.claim_company.currentData()
+        cnum = self.claim_number.text().strip()
+        if not inv_data or not cid or not cnum:
+            QMessageBox.warning(
+                self, "تنبيه", "اختر الفاتورة والشركة وأدخل رقم المطالبة."
+            )
+            return
+        inv_id, patient_id, inv_total = inv_data
+        claimed = self.claim_amount.value() or inv_total
+        approved = self.claim_approved.value()
+        share = max(0.0, float(inv_total) - float(approved))
+        status = self.claim_status.currentText()
+        cdate = self.claim_date.date().toString("yyyy-MM-dd")
+        try:
+            with get_connection() as conn:
+                if self.selected_claim_id:
+                    conn.execute(
+                        """
+                        UPDATE insurance_claims
+                        SET company_id=?, claim_date=?, claimed_amount=?, approved_amount=?,
+                            patient_share=?, status=?, notes=?, updated_at=CURRENT_TIMESTAMP
+                        WHERE id=?
+                    """,
+                        (
+                            cid,
+                            cdate,
+                            claimed,
+                            approved,
+                            share,
+                            status,
+                            self.claim_notes.text().strip(),
+                            self.selected_claim_id,
+                        ),
+                    )
+                else:
+                    conn.execute(
+                        """
+                        INSERT INTO insurance_claims (
+                            claim_number, invoice_id, patient_id, company_id,
+                            claim_date, claimed_amount, approved_amount, patient_share,
+                            status, notes
+                        )
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                        (
+                            cnum,
+                            inv_id,
+                            patient_id,
+                            cid,
+                            cdate,
+                            claimed,
+                            approved,
+                            share,
+                            status,
+                            self.claim_notes.text().strip(),
+                        ),
+                    )
+                conn.commit()
+            self.selected_claim_id = None
+            self.claim_number.clear()
+            self.refresh_all()
+            QMessageBox.information(self, "تم", "تم حفظ المطالبة.")
+        except Exception as exc:
+            QMessageBox.critical(self, "خطأ", f"تعذر حفظ المطالبة:\n{exc}")
+
+    def on_claim_clicked(self, row, _col):
+        with get_connection() as conn:
+            rows = conn.execute(
+                "SELECT * FROM insurance_claims ORDER BY id DESC"
+            ).fetchall()
+        if row < len(rows):
+            r = rows[row]
+            self.selected_claim_id = r["id"]
+            self.claim_number.setText(r["claim_number"] or "")
+            self.claim_amount.setValue(float(r["claimed_amount"] or 0))
+            self.claim_approved.setValue(float(r["approved_amount"] or 0))
+            self.claim_status.setCurrentText(r["status"] or "مقدمة")
+            self.claim_notes.setText(r["notes"] or "")
+
+    def settle_claim_to_treasury(self):
+        if not self.selected_claim_id:
+            QMessageBox.warning(self, "تنبيه", "اختر مطالبة من الجدول أولاً.")
+            return
+        try:
+            with get_connection() as conn:
+                claim = conn.execute(
+                    "SELECT * FROM insurance_claims WHERE id=?",
+                    (self.selected_claim_id,),
+                ).fetchone()
+                if not claim:
+                    return
+                approved = float(claim["approved_amount"] or 0)
+                if approved <= 0:
+                    QMessageBox.warning(
+                        self, "تنبيه", "أدخل مبلغاً معتمداً أكبر من صفر قبل التسوية."
+                    )
+                    return
+                acc = conn.execute(
+                    "SELECT id FROM treasury_accounts ORDER BY id LIMIT 1"
+                ).fetchone()
+                if acc:
+                    exists = conn.execute(
+                        """
+                        SELECT 1 FROM treasury_transactions
+                        WHERE source_module='insurance_claims' AND source_id=?
+                    """,
+                        (claim["id"],),
+                    ).fetchone()
+                    if not exists:
+                        conn.execute(
+                            """
+                            INSERT INTO treasury_transactions (
+                                account_id, tx_date, tx_type, category, amount,
+                                reference_number, source_module, source_id, description
+                            )
+                            VALUES (?, date('now'), 'إيراد', 'تحصيل تأمين', ?, ?,
+                                    'insurance_claims', ?, ?)
+                        """,
+                            (
+                                acc["id"],
+                                approved,
+                                claim["claim_number"],
+                                claim["id"],
+                                f"تسوية مطالبة تأمين {claim['claim_number']}",
+                            ),
+                        )
+                conn.execute(
+                    """
+                    UPDATE insurance_claims
+                    SET status='مسواة', settlement_date=date('now'),
+                        updated_at=CURRENT_TIMESTAMP
+                    WHERE id=?
+                """,
+                    (claim["id"],),
+                )
+                conn.commit()
+            self.refresh_all()
+            QMessageBox.information(
+                self, "تم", "تمت تسوية المطالبة وترحيل المبلغ للخزينة."
+            )
+        except Exception as exc:
+            QMessageBox.critical(self, "خطأ", f"تعذر التسوية:\n{exc}")
+
+    def _load_claims(self):
+        self.claims_table.setRowCount(0)
+        with get_connection() as conn:
+            rows = conn.execute(
+                """
+                SELECT cl.claim_number, i.invoice_number, p.full_name,
+                       c.name AS comp_name, cl.claimed_amount,
+                       cl.approved_amount, cl.status
+                FROM insurance_claims cl
+                INNER JOIN invoices i ON i.id = cl.invoice_id
+                INNER JOIN patients p ON p.id = cl.patient_id
+                INNER JOIN insurance_companies c ON c.id = cl.company_id
+                ORDER BY cl.id DESC
+            """
+            ).fetchall()
+        for r in rows:
+            row = self.claims_table.rowCount()
+            self.claims_table.insertRow(row)
+            vals = [
+                r["claim_number"],
+                r["invoice_number"],
+                r["full_name"],
+                r["comp_name"],
+                f"{float(r['claimed_amount'] or 0):.2f}",
+                f"{float(r['approved_amount'] or 0):.2f}",
+                r["status"],
+            ]
+            for col, v in enumerate(vals):
+                item = QTableWidgetItem(v)
+                item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.claims_table.setItem(row, col, item)
+
+    def _update_kpis(self):
+        with get_connection() as conn:
+            comp_cnt = conn.execute(
+                "SELECT COUNT(*) AS c FROM insurance_companies WHERE is_active=1"
+            ).fetchone()["c"]
+            pol_cnt = conn.execute(
+                "SELECT COUNT(*) AS c FROM patient_insurance_policies WHERE is_active=1"
+            ).fetchone()["c"]
+            claimed = conn.execute(
+                "SELECT COALESCE(SUM(claimed_amount), 0) AS s FROM insurance_claims"
+            ).fetchone()["s"]
+            approved = conn.execute(
+                """
+                SELECT COALESCE(SUM(approved_amount), 0) AS s
+                FROM insurance_claims
+                WHERE status IN ('معتمدة', 'مسواة')
+            """
+            ).fetchone()["s"]
+        self.kpi_companies._val.setText(str(comp_cnt))
+        self.kpi_policies._val.setText(str(pol_cnt))
+        self.kpi_claimed._val.setText(f"{float(claimed or 0):.2f} {CURRENCY}")
+        self.kpi_approved._val.setText(f"{float(approved or 0):.2f} {CURRENCY}")
