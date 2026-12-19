@@ -1,4 +1,3 @@
-from ui.finance_page import FinancePage
 from ui.treatment_plans_page import TreatmentPlansPage
 from ui.odontogram_page import OdontogramPage
 from ui.appointments_page import AppointmentsPage
@@ -28,6 +27,8 @@ from config import (
 )
 
 from ui.clinic_setup_page import ClinicSetupPage
+from ui.finance_page import FinancePage
+from ui.treasury_page import TreasuryPage
 from ui.patients_page import PatientsPage
 from ui.medical_records_page import MedicalRecordsPage
 from ui.clinical_visits_page import ClinicalVisitsPage
@@ -140,6 +141,7 @@ class MainWindow(QMainWindow):
             ("odontogram", "مخطط الأسنان"),
             ("treatment", "خطط العلاج"),
             ("finance", "الحسابات والمالية"),
+            ("treasury", "الخزينة"),
             ("insurance", "التأمين والتعاقدات"),
             ("inventory", "المخازن"),
             ("employees", "الأطباء والموظفون"),
@@ -309,11 +311,6 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(medical_page)
         self.pages["medical"] = medical_page
 
-         # Finance Page
-        finance_page = FinancePage()
-        self.stack.addWidget(finance_page)
-        self.pages["finance"] = finance_page
-        
         # Clinical Visits Page
 
         visits_page = ClinicalVisitsPage()
@@ -333,6 +330,14 @@ class MainWindow(QMainWindow):
         self.pages["treatment"] = treatment_page
 
         # Clinic Settings Page
+
+        finance_page = FinancePage()
+        self.stack.addWidget(finance_page)
+        self.pages["finance"] = finance_page
+
+        treasury_page = TreasuryPage()
+        self.stack.addWidget(treasury_page)
+        self.pages["treasury"] = treasury_page
 
         settings_page = ClinicSetupPage()
         self.stack.addWidget(settings_page)
@@ -495,7 +500,6 @@ class MainWindow(QMainWindow):
             "clinical_visits": "الزيارات الإكلينيكية",
             "odontogram": "مخطط الأسنان",
             "treatment": "خطط العلاج",
-            "finance": "الحسابات والمالية",
             "insurance": "التأمين والتعاقدات",
             "inventory": "المخازن",
             "employees": "الأطباء والموظفون",
