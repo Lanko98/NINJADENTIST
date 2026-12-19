@@ -320,6 +320,7 @@ def initialize_database():
             )
         """)
 
+
         # =====================================
         # TREATMENT PLANS
         # =====================================
@@ -457,13 +458,63 @@ def initialize_database():
         """)
 
         # =====================================
+        # TREASURY, EXPENSES & REVENUES
+        # =====================================
+
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS treasury_accounts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE,
+                account_type TEXT NOT NULL DEFAULT 'نقدي',
+                opening_balance REAL NOT NULL DEFAULT 0,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                notes TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        connection.execute("""
+            INSERT OR IGNORE INTO treasury_accounts (name, account_type, opening_balance, notes)
+            VALUES
+                ('الخزينة الرئيسية', 'نقدي', 0, 'صندوق العيادة اليومي'),
+                ('الحساب البنكي', 'بنكي', 0, 'حساب التحويلات والبطاقات')
+        """)
+
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS treasury_transactions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                account_id INTEGER NOT NULL,
+                tx_date TEXT NOT NULL,
+                tx_type TEXT NOT NULL,
+                category TEXT NOT NULL,
+                amount REAL NOT NULL,
+                reference_number TEXT,
+                source_module TEXT,
+                source_id INTEGER,
+                description TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY(account_id) REFERENCES treasury_accounts(id)
+            )
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_treasury_tx_date
+            ON treasury_transactions(tx_date, account_id)
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_treasury_tx_type
+            ON treasury_transactions(tx_type, category)
+        """)
+
+        # =====================================
         # DATABASE VERSION UPDATE
         # =====================================
 
         connection.execute("""
             UPDATE schema_info
-           SET version = 6
-           WHERE id = 1 AND version < 6
+           SET version = 7
+           WHERE id = 1 AND version < 7
         """)
 
         connection.commit()
