@@ -729,7 +729,7 @@ def _create_inventory_tables(connection):
     """)
 
 connection.execute("""
-        CREATE TABLE IF NOT EXISTS employees (
+            CREATE TABLE IF NOT EXISTS employees (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             emp_code TEXT NOT NULL UNIQUE,
             full_name TEXT NOT NULL,
