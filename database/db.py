@@ -6,7 +6,7 @@ from pathlib import Path
 
 APP_FOLDER = "NinjaDentist"
 DATABASE_NAME = "ninja_dentist.db"
-DATABASE_VERSION = 6
+DATABASE_VERSION = 8
 
 
 # =====================================================
