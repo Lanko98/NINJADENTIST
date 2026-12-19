@@ -563,7 +563,7 @@ class AppointmentsPage(QWidget):
     # LOAD APPOINTMENTS
     # =========================================
 
-  def load_appointments(self, *args):
+        def load_appointments(self, *args):
     self.selected_appointment_id = None
     self.save_button.setText("حفظ الموعد")
 
