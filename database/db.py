@@ -728,6 +728,48 @@ def _create_inventory_tables(connection):
         ON inventory_transactions(item_id, tx_date)
     """)
 
+connection.execute("""
+        CREATE TABLE IF NOT EXISTS employees (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            emp_code TEXT NOT NULL UNIQUE,
+            full_name TEXT NOT NULL,
+            role TEXT NOT NULL,
+            specialty TEXT,
+            phone TEXT,
+            salary_type TEXT NOT NULL DEFAULT 'ثابت',
+            base_salary REAL NOT NULL DEFAULT 0,
+            commission_percent REAL NOT NULL DEFAULT 0,
+            hire_date TEXT,
+            notes TEXT,
+            is_active INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    connection.execute("""
+        CREATE INDEX IF NOT EXISTS idx_employees_active_role
+        ON employees(is_active, role)
+    """)
+
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS employee_payouts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            employee_id INTEGER NOT NULL,
+            payout_date TEXT NOT NULL DEFAULT (date('now')),
+            payout_type TEXT NOT NULL,
+            amount REAL NOT NULL DEFAULT 0,
+            reference_number TEXT,
+            notes TEXT,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(employee_id) REFERENCES employees(id) ON DELETE RESTRICT
+        )
+    """)
+
+    connection.execute("""
+        CREATE INDEX IF NOT EXISTS idx_employee_payouts_emp_date
+        ON employee_payouts(employee_id, payout_date)
+    """)
 
 def _apply_safe_migrations(connection):
     """
