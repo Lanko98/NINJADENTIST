@@ -728,8 +728,12 @@ def _create_inventory_tables(connection):
         ON inventory_transactions(item_id, tx_date)
     """)
 
-connection.execute("""
-            CREATE TABLE IF NOT EXISTS employees (
+    # =================================================
+    # EMPLOYEES & PAYOUTS
+    # =================================================
+
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS employees (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             emp_code TEXT NOT NULL UNIQUE,
             full_name TEXT NOT NULL,
@@ -770,6 +774,7 @@ connection.execute("""
         CREATE INDEX IF NOT EXISTS idx_employee_payouts_emp_date
         ON employee_payouts(employee_id, payout_date)
     """)
+
 
 def _apply_safe_migrations(connection):
     """
