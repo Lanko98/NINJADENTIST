@@ -1,4 +1,4 @@
-
+from ui.finance_page import FinancePage
 from ui.treatment_plans_page import TreatmentPlansPage
 from ui.odontogram_page import OdontogramPage
 from ui.appointments_page import AppointmentsPage
