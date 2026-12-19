@@ -1,923 +1,545 @@
-import os
-import sqlite3
-from pathlib import Path
+from ui.treatment_plans_page import TreatmentPlansPage
+from ui.odontogram_page import OdontogramPage
+from ui.appointments_page import AppointmentsPage
+from ui.inventory_page import InventoryPage
+from ui.employees_page import EmployeesPage
+
+from PySide6.QtWidgets import (
+    QMainWindow,
+    QWidget,
+    QFrame,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QHBoxLayout,
+    QStackedWidget,
+    QGridLayout,
+    QSizePolicy,
+    QScrollArea,
+)
+
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QDesktopServices
+
+from config import (
+    APP_NAME,
+    APP_VERSION,
+    WINDOW_MIN_WIDTH,
+    WINDOW_MIN_HEIGHT,
+)
+
+from ui.clinic_setup_page import ClinicSetupPage
+from ui.finance_page import FinancePage
+from ui.treasury_page import TreasuryPage
+from ui.insurance_page import InsurancePage
+from ui.patients_page import PatientsPage
+from ui.medical_records_page import MedicalRecordsPage
+from ui.clinical_visits_page import ClinicalVisitsPage
 
 
-APP_FOLDER = "NinjaDentist"
-DATABASE_NAME = "ninja_dentist.db"
-DATABASE_VERSION = 9
+class MainWindow(QMainWindow):
 
+    def __init__(self):
+        super().__init__()
 
-# =====================================================
-# DATABASE PATHS
-# =====================================================
-
-def get_data_directory():
-    app_data = os.environ.get("APPDATA")
-
-    if app_data:
-        data_dir = Path(app_data) / APP_FOLDER
-    else:
-        data_dir = Path.home() / APP_FOLDER
-
-    data_dir.mkdir(parents=True, exist_ok=True)
-    return data_dir
-
-
-def get_database_path():
-    return get_data_directory() / DATABASE_NAME
-
-
-def get_connection():
-    connection = sqlite3.connect(str(get_database_path()))
-    connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA foreign_keys = ON")
-    connection.execute("PRAGMA busy_timeout = 5000")
-    return connection
-
-
-# =====================================================
-# DATABASE HELPERS
-# =====================================================
-
-def _table_columns(connection, table_name):
-    rows = connection.execute(
-        f"PRAGMA table_info({table_name})"
-    ).fetchall()
-
-    return {row["name"] for row in rows}
-
-
-def _add_column_if_missing(connection, table_name, column_name, definition):
-    columns = _table_columns(connection, table_name)
-
-    if column_name not in columns:
-        connection.execute(
-            f"ALTER TABLE {table_name} ADD COLUMN {column_name} {definition}"
+        self.setWindowTitle(APP_NAME)
+        self.setMinimumSize(
+            WINDOW_MIN_WIDTH,
+            WINDOW_MIN_HEIGHT
         )
 
+        self.setLayoutDirection(Qt.RightToLeft)
 
-def _create_base_tables(connection):
-    # =================================================
-    # DATABASE VERSION
-    # =================================================
+        self.pages = {}
+        self.nav_buttons = {}
 
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS schema_info (
-            id INTEGER PRIMARY KEY,
-            version INTEGER NOT NULL
-        )
-    """)
+        self.build_interface()
+        self.show_page("dashboard")
 
-    connection.execute("""
-        INSERT OR IGNORE INTO schema_info (id, version)
-        VALUES (1, 1)
-    """)
+    # ---------------------------------
+    # Main Interface
+    # ---------------------------------
 
-    # =================================================
-    # CLINIC SETTINGS
-    # =================================================
+    def build_interface(self):
 
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS clinic_settings (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            setting_key TEXT NOT NULL UNIQUE,
-            setting_value TEXT,
-            updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
+        central = QWidget()
+        self.setCentralWidget(central)
 
-    # =================================================
-    # AUDIT LOG
-    # =================================================
+        main_layout = QHBoxLayout(central)
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setSpacing(0)
 
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS audit_log (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            action TEXT NOT NULL,
-            module TEXT,
-            record_id INTEGER,
-            details TEXT,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
+        self.sidebar = self.create_sidebar()
+        main_layout.addWidget(self.sidebar)
 
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_audit_module
-        ON audit_log(module, created_at)
-    """)
+        content_area = QWidget()
 
-    # =================================================
-    # PATIENTS
-    # =================================================
+        content_layout = QVBoxLayout(content_area)
+        content_layout.setContentsMargins(0, 0, 0, 0)
+        content_layout.setSpacing(0)
 
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS patients (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            patient_code TEXT NOT NULL UNIQUE,
-            full_name TEXT NOT NULL,
-            phone TEXT,
-            gender TEXT,
-            date_of_birth TEXT,
-            address TEXT,
-            notes TEXT,
-            is_active INTEGER NOT NULL DEFAULT 1,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
+        self.topbar = self.create_topbar()
+        content_layout.addWidget(self.topbar)
 
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_patients_name
-        ON patients(full_name)
-    """)
+        self.stack = QStackedWidget()
+        content_layout.addWidget(self.stack)
 
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_patients_phone
-        ON patients(phone)
-    """)
+        self.create_pages()
 
-    # =================================================
-    # GENERAL MEDICAL HISTORY
-    # =================================================
+        main_layout.addWidget(content_area, 1)
 
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS patient_medical_history (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            patient_id INTEGER NOT NULL UNIQUE,
-            chronic_conditions TEXT,
-            current_medications TEXT,
-            allergies TEXT,
-            previous_surgeries TEXT,
-            family_history TEXT,
-            bleeding_disorders TEXT,
-            pregnancy_status TEXT,
-            other_medical_notes TEXT,
-            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(patient_id) REFERENCES patients(id)
-        )
-    """)
+    # ---------------------------------
+    # Sidebar
+    # ---------------------------------
 
-    # =================================================
-    # DENTAL HISTORY
-    # =================================================
+    def create_sidebar(self):
 
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS patient_dental_history (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            patient_id INTEGER NOT NULL UNIQUE,
-            previous_dental_treatments TEXT,
-            previous_extractions TEXT,
-            previous_root_canals TEXT,
-            previous_implants TEXT,
-            previous_orthodontics TEXT,
-            dental_habits TEXT,
-            previous_treatment_complications TEXT,
-            dental_notes TEXT,
-            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(patient_id) REFERENCES patients(id)
-        )
-    """)
+        sidebar = QFrame()
+        sidebar.setObjectName("Sidebar")
+        sidebar.setFixedWidth(245)
 
-    # =================================================
-    # CLINICAL VISITS
-    # =================================================
+        layout = QVBoxLayout(sidebar)
+        layout.setContentsMargins(12, 18, 12, 12)
+        layout.setSpacing(5)
 
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS clinical_visits (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            patient_id INTEGER NOT NULL,
-            visit_date TEXT NOT NULL,
-            visit_time TEXT,
-            chief_complaint TEXT,
-            clinical_examination TEXT,
-            diagnosis TEXT,
-            treatment_performed TEXT,
-            prescriptions TEXT,
-            recommendations TEXT,
-            clinical_notes TEXT,
-            blood_pressure TEXT,
-            pulse TEXT,
-            blood_glucose TEXT,
-            temperature TEXT,
-            dentist_name TEXT,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(patient_id) REFERENCES patients(id)
-        )
-    """)
+        brand = QLabel("NINJA DENTIST")
+        brand.setObjectName("Brand")
+        brand.setAlignment(Qt.AlignCenter)
 
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_visits_patient
-        ON clinical_visits(patient_id)
-    """)
+        subtitle = QLabel("CLINIC MANAGEMENT")
+        subtitle.setObjectName("BrandSubtitle")
+        subtitle.setAlignment(Qt.AlignCenter)
 
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_visits_date
-        ON clinical_visits(visit_date)
-    """)
+        layout.addWidget(brand)
+        layout.addWidget(subtitle)
+        layout.addSpacing(12)
 
-    # =================================================
-    # VISIT ATTACHMENTS
-    # =================================================
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
 
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS visit_attachments (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            visit_id INTEGER NOT NULL,
-            file_name TEXT NOT NULL,
-            file_path TEXT NOT NULL,
-            file_type TEXT,
-            description TEXT,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(visit_id) REFERENCES clinical_visits(id)
-        )
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_attachments_visit
-        ON visit_attachments(visit_id)
-    """)
-
-    # =================================================
-    # APPOINTMENTS
-    # =================================================
-
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS appointments (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            patient_id INTEGER NOT NULL,
-            appointment_date TEXT NOT NULL,
-            start_time TEXT NOT NULL,
-            end_time TEXT NOT NULL,
-            dentist_name TEXT,
-            appointment_type TEXT NOT NULL DEFAULT 'كشف',
-            status TEXT NOT NULL DEFAULT 'محجوز',
-            notes TEXT,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(patient_id) REFERENCES patients(id)
-        )
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_appointments_date
-        ON appointments(appointment_date, start_time)
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_appointments_patient
-        ON appointments(patient_id)
-    """)
-
-    # =================================================
-    # ODONTOGRAM - CURRENT RECORDS
-    # =================================================
-
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS odontogram_records (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            patient_id INTEGER NOT NULL,
-            dentition TEXT NOT NULL,
-            tooth_number TEXT NOT NULL,
-            surface_code TEXT NOT NULL DEFAULT 'TOOTH',
-            condition TEXT NOT NULL,
-            notes TEXT,
-            dentist_name TEXT,
-            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(patient_id) REFERENCES patients(id),
-            UNIQUE (
-                patient_id,
-                dentition,
-                tooth_number,
-                surface_code
-            )
-        )
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_odontogram_patient
-        ON odontogram_records(patient_id)
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_odontogram_tooth
-        ON odontogram_records(dentition, tooth_number)
-    """)
-
-    # =================================================
-    # ODONTOGRAM - CHANGE HISTORY
-    # =================================================
-
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS odontogram_history (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            patient_id INTEGER NOT NULL,
-            dentition TEXT NOT NULL,
-            tooth_number TEXT NOT NULL,
-            surface_code TEXT NOT NULL,
-            old_condition TEXT,
-            new_condition TEXT NOT NULL,
-            old_notes TEXT,
-            new_notes TEXT,
-            dentist_name TEXT,
-            changed_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(patient_id) REFERENCES patients(id)
-        )
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_odontogram_history_patient
-        ON odontogram_history(patient_id)
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_odontogram_history_tooth
-        ON odontogram_history(
-            dentition,
-            tooth_number,
-            surface_code
-        )
-    """)
-
-
-def _create_treatment_tables(connection):
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS treatment_plans (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            patient_id INTEGER NOT NULL,
-            plan_title TEXT NOT NULL,
-            diagnosis TEXT,
-            dentist_name TEXT,
-            created_date TEXT NOT NULL,
-            status TEXT NOT NULL DEFAULT 'مسودة',
-            total_estimated REAL NOT NULL DEFAULT 0,
-            notes TEXT,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(patient_id) REFERENCES patients(id)
-        )
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_treatment_plans_patient
-        ON treatment_plans(patient_id)
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_treatment_plans_status
-        ON treatment_plans(status)
-    """)
-
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS treatment_plan_items (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            plan_id INTEGER NOT NULL,
-            tooth_number TEXT,
-            procedure_name TEXT NOT NULL,
-            description TEXT,
-            priority TEXT DEFAULT 'عادي',
-            status TEXT NOT NULL DEFAULT 'مخطط',
-            estimated_cost REAL NOT NULL DEFAULT 0,
-            sequence INTEGER NOT NULL DEFAULT 0,
-            notes TEXT,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(plan_id)
-                REFERENCES treatment_plans(id)
-                ON DELETE CASCADE
-        )
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_plan_items_plan
-        ON treatment_plan_items(plan_id, sequence)
-    """)
-
-
-def _create_finance_tables(connection):
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS invoices (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            invoice_number TEXT NOT NULL UNIQUE,
-            patient_id INTEGER NOT NULL,
-            treatment_plan_id INTEGER,
-            invoice_date TEXT NOT NULL,
-            subtotal REAL NOT NULL DEFAULT 0,
-            discount REAL NOT NULL DEFAULT 0,
-            tax_amount REAL NOT NULL DEFAULT 0,
-            total_amount REAL NOT NULL DEFAULT 0,
-            status TEXT NOT NULL DEFAULT 'غير مدفوعة',
-            notes TEXT,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(patient_id) REFERENCES patients(id),
-            FOREIGN KEY(treatment_plan_id)
-                REFERENCES treatment_plans(id)
-        )
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_invoices_patient
-        ON invoices(patient_id)
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_invoices_date
-        ON invoices(invoice_date)
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_invoices_status
-        ON invoices(status)
-    """)
-
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS invoice_items (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            invoice_id INTEGER NOT NULL,
-            tooth_number TEXT,
-            item_description TEXT NOT NULL,
-            quantity REAL NOT NULL DEFAULT 1,
-            unit_price REAL NOT NULL DEFAULT 0,
-            line_total REAL NOT NULL DEFAULT 0,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(invoice_id)
-                REFERENCES invoices(id)
-                ON DELETE CASCADE
-        )
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_invoice_items_invoice
-        ON invoice_items(invoice_id)
-    """)
-
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS payments (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            invoice_id INTEGER NOT NULL,
-            patient_id INTEGER NOT NULL,
-            payment_date TEXT NOT NULL,
-            amount REAL NOT NULL CHECK(amount > 0),
-            payment_method TEXT,
-            reference_number TEXT,
-            notes TEXT,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(invoice_id) REFERENCES invoices(id),
-            FOREIGN KEY(patient_id) REFERENCES patients(id)
-        )
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_payments_invoice
-        ON payments(invoice_id)
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_payments_patient
-        ON payments(patient_id)
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_payments_date
-        ON payments(payment_date)
-    """)
-
-
-def _create_treasury_tables(connection):
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS treasury_accounts (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            account_type TEXT NOT NULL DEFAULT 'نقدية',
-            opening_balance REAL NOT NULL DEFAULT 0,
-            is_active INTEGER NOT NULL DEFAULT 1,
-            notes TEXT,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS treasury_transactions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            account_id INTEGER NOT NULL,
-            tx_date TEXT NOT NULL,
-            tx_type TEXT NOT NULL,
-            category TEXT,
-            amount REAL NOT NULL,
-            reference_number TEXT,
-            source_module TEXT,
-            source_id INTEGER,
-            description TEXT,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(account_id) REFERENCES treasury_accounts(id)
-        )
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_treasury_account
-        ON treasury_transactions(account_id)
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_treasury_date
-        ON treasury_transactions(tx_date)
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_treasury_source
-        ON treasury_transactions(source_module, source_id)
-    """)
-
-    connection.execute("""
-        INSERT INTO treasury_accounts (
-            name,
-            account_type,
-            opening_balance,
-            is_active
-        )
-        SELECT 'الخزينة الرئيسية', 'نقدية', 0, 1
-        WHERE NOT EXISTS (
-            SELECT 1 FROM treasury_accounts
-        )
-    """)
-
-
-def _create_insurance_tables(connection):
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS insurance_companies (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL UNIQUE,
-            code TEXT,
-            phone TEXT,
-            coverage_percent REAL NOT NULL DEFAULT 0,
-            discount_percent REAL NOT NULL DEFAULT 0,
-            payment_terms_days INTEGER NOT NULL DEFAULT 30,
-            notes TEXT,
-            is_active INTEGER NOT NULL DEFAULT 1,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS patient_insurance_policies (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            patient_id INTEGER NOT NULL,
-            company_id INTEGER NOT NULL,
-            policy_number TEXT NOT NULL,
-            member_id TEXT,
-            annual_limit REAL NOT NULL DEFAULT 0,
-            expiry_date TEXT,
-            is_active INTEGER NOT NULL DEFAULT 1,
-            notes TEXT,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(patient_id) REFERENCES patients(id),
-            FOREIGN KEY(company_id) REFERENCES insurance_companies(id)
-        )
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_patient_policies_patient
-        ON patient_insurance_policies(patient_id)
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_patient_policies_company
-        ON patient_insurance_policies(company_id)
-    """)
-
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS insurance_claims (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            claim_number TEXT NOT NULL UNIQUE,
-            invoice_id INTEGER NOT NULL,
-            patient_id INTEGER NOT NULL,
-            company_id INTEGER NOT NULL,
-            claim_date TEXT NOT NULL,
-            claimed_amount REAL NOT NULL DEFAULT 0,
-            approved_amount REAL NOT NULL DEFAULT 0,
-            patient_share REAL NOT NULL DEFAULT 0,
-            status TEXT NOT NULL DEFAULT 'مقدمة',
-            notes TEXT,
-            settlement_date TEXT,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(invoice_id) REFERENCES invoices(id),
-            FOREIGN KEY(patient_id) REFERENCES patients(id),
-            FOREIGN KEY(company_id) REFERENCES insurance_companies(id)
-        )
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_claims_invoice
-        ON insurance_claims(invoice_id)
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_claims_patient
-        ON insurance_claims(patient_id)
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_claims_company
-        ON insurance_claims(company_id)
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_claims_status
-        ON insurance_claims(status)
-    """)
-
-
-def _create_inventory_tables(connection):
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS inventory_items (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            item_code TEXT UNIQUE NOT NULL,
-            name TEXT NOT NULL,
-            category TEXT DEFAULT 'عام',
-            unit TEXT DEFAULT 'قطعة',
-            current_stock REAL NOT NULL DEFAULT 0,
-            reorder_level REAL NOT NULL DEFAULT 5,
-            unit_cost REAL NOT NULL DEFAULT 0,
-            expiry_date TEXT,
-            supplier_name TEXT,
-            notes TEXT,
-            is_active INTEGER NOT NULL DEFAULT 1,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_inventory_items_name
-        ON inventory_items(name)
-    """)
-
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS inventory_transactions (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            item_id INTEGER NOT NULL,
-            tx_date TEXT NOT NULL DEFAULT (date('now')),
-            tx_type TEXT NOT NULL, -- 'توريد' | 'صرف' | 'تسوية'
-            quantity REAL NOT NULL,
-            unit_cost REAL NOT NULL DEFAULT 0,
-            total_cost REAL NOT NULL DEFAULT 0,
-            reference_number TEXT,
-            notes TEXT,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(item_id) REFERENCES inventory_items(id) ON DELETE RESTRICT
-        )
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_inventory_tx_item_date
-        ON inventory_transactions(item_id, tx_date)
-    """)
-
-
-def _create_employees_tables(connection):
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS employees (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            emp_code TEXT NOT NULL UNIQUE,
-            full_name TEXT NOT NULL,
-            role TEXT NOT NULL DEFAULT 'موظف',
-            specialty TEXT,
-            phone TEXT,
-            salary_type TEXT NOT NULL DEFAULT 'ثابت',
-            base_salary REAL NOT NULL DEFAULT 0,
-            commission_percent REAL NOT NULL DEFAULT 0,
-            hire_date TEXT,
-            is_active INTEGER NOT NULL DEFAULT 1,
-            notes TEXT,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-
-    connection.execute("""
-        CREATE TABLE IF NOT EXISTS employee_payouts (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            employee_id INTEGER NOT NULL,
-            payout_date TEXT NOT NULL DEFAULT (date('now')),
-            payout_type TEXT NOT NULL DEFAULT 'راتب',
-            amount REAL NOT NULL CHECK(amount > 0),
-            reference_number TEXT,
-            notes TEXT,
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(employee_id) REFERENCES employees(id) ON DELETE RESTRICT
-        )
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_employees_name
-        ON employees(full_name)
-    """)
-
-    connection.execute("""
-        CREATE INDEX IF NOT EXISTS idx_employee_payouts_emp_date
-        ON employee_payouts(employee_id, payout_date)
-    """)
-
-
-def _apply_safe_migrations(connection):
-    """
-    إضافة الأعمدة الجديدة للجداول الموجودة مسبقاً
-    دون حذف بيانات أو إعادة إنشاء الجداول القديمة.
-    """
-
-    _add_column_if_missing(
-        connection, "clinic_settings", "updated_at",
-        "TEXT DEFAULT CURRENT_TIMESTAMP"
-    )
-
-    for table in (
-        "patients",
-        "appointments",
-        "clinical_visits",
-    ):
-        _add_column_if_missing(
-            connection, table, "updated_at",
-            "TEXT DEFAULT CURRENT_TIMESTAMP"
+        scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarAlwaysOff
         )
 
-    _add_column_if_missing(
-        connection, "insurance_claims", "settlement_date", "TEXT"
-    )
-    _add_column_if_missing(
-        connection, "insurance_claims", "updated_at",
-        "TEXT DEFAULT CURRENT_TIMESTAMP"
-    )
-    _add_column_if_missing(
-        connection, "insurance_companies", "is_active",
-        "INTEGER NOT NULL DEFAULT 1"
-    )
-    _add_column_if_missing(
-        connection, "patient_insurance_policies", "is_active",
-        "INTEGER NOT NULL DEFAULT 1"
-    )
+        scroll.setVerticalScrollBarPolicy(
+            Qt.ScrollBarAsNeeded
+        )
 
-    _add_column_if_missing(
-        connection, "inventory_items", "expiry_date", "TEXT"
-    )
-    _add_column_if_missing(
-        connection, "inventory_items", "supplier_name", "TEXT"
-    )
-    _add_column_if_missing(
-        connection, "inventory_items", "is_active",
-        "INTEGER NOT NULL DEFAULT 1"
-    )
-    _add_column_if_missing(
-        connection, "inventory_items", "updated_at",
-        "TEXT DEFAULT CURRENT_TIMESTAMP"
-    )
+        scroll.setStyleSheet(
+            "QScrollArea { background: transparent; border: none; }"
+        )
 
+        menu_container = QWidget()
+        menu_layout = QVBoxLayout(menu_container)
+        menu_layout.setContentsMargins(0, 0, 0, 0)
+        menu_layout.setSpacing(5)
 
-# =====================================================
-# INITIALIZE DATABASE
-# =====================================================
+        menu_items = [
+            ("dashboard", "الرئيسية"),
+            ("patients", "إدارة المرضى"),
+            ("appointments", "المواعيد"),
+            ("medical", "الملف الطبي"),
+            ("clinical_visits", "الزيارات الإكلينيكية"),
+            ("odontogram", "مخطط الأسنان"),
+            ("treatment", "خطط العلاج"),
+            ("finance", "الحسابات والمالية"),
+            ("treasury", "الخزينة"),
+            ("insurance", "التأمين والتعاقدات"),
+            ("inventory", "المخازن"),
+            ("employees", "الأطباء والموظفون"),
+            ("laboratory", "المعامل"),
+            ("crm", "متابعة المرضى CRM"),
+            ("reports", "التقارير"),
+            ("settings", "إعدادات العيادة"),
+        ]
 
-def initialize_database():
-    with get_connection() as connection:
-        _create_base_tables(connection)
-        _create_treatment_tables(connection)
-        _create_finance_tables(connection)
-        _create_treasury_tables(connection)
-        _create_insurance_tables(connection)
-        _create_inventory_tables(connection)
-        _create_employees_tables(connection)
+        for page_id, title in menu_items:
 
-        _apply_safe_migrations(connection)
+            button = QPushButton(title)
+            button.setObjectName("NavButton")
+            button.setCheckable(True)
+            button.setMinimumHeight(43)
 
-        connection.execute("""
-            UPDATE schema_info
-            SET version = ?
-            WHERE id = 1 AND version < ?
-        """, (DATABASE_VERSION, DATABASE_VERSION))
-
-        connection.commit()
-
-
-# =====================================================
-# AUDIT LOG HELPER
-# =====================================================
-
-def add_audit_log(action, module, record_id=None, details=None):
-    with get_connection() as connection:
-        connection.execute("""
-            INSERT INTO audit_log (
-                action,
-                module,
-                record_id,
-                details
-            )
-            VALUES (?, ?, ?, ?)
-        """, (
-            action,
-            module,
-            record_id,
-            details
-        ))
-        connection.commit()
-
-
-# =====================================================
-# DATABASE BACKUP
-# =====================================================
-
-def backup_database(destination_path):
-    destination = Path(destination_path)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-
-    source_connection = get_connection()
-    backup_connection = sqlite3.connect(str(destination))
-
-    try:
-        source_connection.backup(backup_connection)
-        backup_connection.commit()
-    finally:
-        backup_connection.close()
-        source_connection.close()
-
-    return destination
-
-
-# =====================================================
-# DATABASE RESTORE
-# =====================================================
-
-def restore_database(backup_path):
-    source_path = Path(backup_path)
-
-    if not source_path.exists():
-        raise FileNotFoundError("ملف النسخة الاحتياطية غير موجود.")
-
-    test_connection = sqlite3.connect(str(source_path))
-
-    try:
-        result = test_connection.execute(
-            "PRAGMA integrity_check"
-        ).fetchone()
-
-        if not result or result[0] != "ok":
-            raise sqlite3.DatabaseError(
-                "ملف النسخة الاحتياطية غير سليم."
+            button.clicked.connect(
+                lambda checked=False, p=page_id:
+                self.show_page(p)
             )
 
-        tables = {
-            row[0]
-            for row in test_connection.execute("""
-                SELECT name
-                FROM sqlite_master
-                WHERE type='table'
-            """).fetchall()
+            self.nav_buttons[page_id] = button
+            menu_layout.addWidget(button)
+
+        menu_layout.addStretch()
+
+        scroll.setWidget(menu_container)
+        layout.addWidget(scroll, 1)
+
+        separator = QFrame()
+        separator.setFrameShape(QFrame.HLine)
+        separator.setStyleSheet(
+            "color: #52657A; background-color: #52657A;"
+        )
+
+        layout.addWidget(separator)
+
+        developer_title = QLabel("تطوير وتصميم البرنامج")
+        developer_title.setObjectName("BrandSubtitle")
+        developer_title.setAlignment(Qt.AlignCenter)
+
+        developer_name = QLabel("د. محمود أبو العلا")
+        developer_name.setObjectName("Brand")
+        developer_name.setAlignment(Qt.AlignCenter)
+
+        developer_brand = QLabel("Ninja Dentist")
+        developer_brand.setObjectName("BrandSubtitle")
+        developer_brand.setAlignment(Qt.AlignCenter)
+
+        layout.addWidget(developer_title)
+        layout.addWidget(developer_name)
+        layout.addWidget(developer_brand)
+
+        facebook_button = QPushButton(
+            "تابعنا على Facebook"
+        )
+
+        facebook_button.setCursor(
+            Qt.PointingHandCursor
+        )
+
+        facebook_button.setMinimumHeight(32)
+
+        facebook_button.setStyleSheet("""
+            QPushButton {
+                color: #FFFFFF;
+                background-color: #1877F2;
+                border: none;
+                border-radius: 5px;
+                padding: 5px;
+                font-weight: bold;
+            }
+
+            QPushButton:hover {
+                background-color: #1265D8;
+            }
+
+            QPushButton:pressed {
+                background-color: #0D55B8;
+            }
+        """)
+
+        facebook_button.clicked.connect(
+            self.open_facebook_page
+        )
+
+        layout.addWidget(facebook_button)
+
+        version = QLabel(f"Version {APP_VERSION}")
+        version.setObjectName("BrandSubtitle")
+        version.setAlignment(Qt.AlignCenter)
+
+        layout.addWidget(version)
+
+        return sidebar
+
+    # ---------------------------------
+    # Facebook
+    # ---------------------------------
+
+    def open_facebook_page(self):
+
+        QDesktopServices.openUrl(
+            QUrl("https://www.facebook.com/cinesmile.clinic/")
+        )
+
+    # ---------------------------------
+    # Top Bar
+    # ---------------------------------
+
+    def create_topbar(self):
+
+        topbar = QFrame()
+        topbar.setObjectName("TopBar")
+        topbar.setMinimumHeight(65)
+
+        layout = QHBoxLayout(topbar)
+        layout.setContentsMargins(25, 10, 25, 10)
+
+        self.page_title = QLabel("الرئيسية")
+        self.page_title.setObjectName("PageTitle")
+
+        self.clinic_name_label = QLabel("عيادتي")
+        self.clinic_name_label.setObjectName("Muted")
+
+        layout.addWidget(self.page_title)
+        layout.addStretch()
+        layout.addWidget(self.clinic_name_label)
+
+        return topbar
+
+    # ---------------------------------
+    # Create Pages
+    # ---------------------------------
+
+    def create_pages(self):
+
+        self.add_dashboard()
+
+        placeholder_pages = {
+            "laboratory": "إدارة المعامل",
+            "crm": "متابعة المرضى",
+            "reports": "التقارير والإحصائيات",
         }
 
-        if "patients" not in tables or "schema_info" not in tables:
-            raise sqlite3.DatabaseError(
-                "الملف المحدد ليس قاعدة بيانات NinjaDentist صالحة."
+        for page_id, title in placeholder_pages.items():
+            self.add_placeholder_page(page_id, title)
+
+        # Patients Page
+
+        patients_page = PatientsPage()
+        self.stack.addWidget(patients_page)
+        self.pages["patients"] = patients_page
+
+        # Appointments Page
+
+        appointments_page = AppointmentsPage()
+        self.stack.addWidget(appointments_page)
+        self.pages["appointments"] = appointments_page
+
+        # Medical Records Page
+
+        medical_page = MedicalRecordsPage()
+        self.stack.addWidget(medical_page)
+        self.pages["medical"] = medical_page
+
+        # Clinical Visits Page
+
+        visits_page = ClinicalVisitsPage()
+        self.stack.addWidget(visits_page)
+        self.pages["clinical_visits"] = visits_page
+
+        # Odontogram Page
+
+        odontogram_page = OdontogramPage()
+        self.stack.addWidget(odontogram_page)
+        self.pages["odontogram"] = odontogram_page
+
+        # Treatment Plans Page
+
+        treatment_page = TreatmentPlansPage()
+        self.stack.addWidget(treatment_page)
+        self.pages["treatment"] = treatment_page
+
+        # Finance, Treasury, Insurance, Inventory & Employees Pages
+
+        finance_page = FinancePage()
+        self.stack.addWidget(finance_page)
+        self.pages["finance"] = finance_page
+
+        treasury_page = TreasuryPage()
+        self.stack.addWidget(treasury_page)
+        self.pages["treasury"] = treasury_page
+
+        insurance_page = InsurancePage()
+        self.stack.addWidget(insurance_page)
+        self.pages["insurance"] = insurance_page
+
+        inventory_page = InventoryPage()
+        self.stack.addWidget(inventory_page)
+        self.pages["inventory"] = inventory_page
+
+        employees_page = EmployeesPage()
+        self.stack.addWidget(employees_page)
+        self.pages["employees"] = employees_page
+
+        # Clinic Settings Page
+
+        settings_page = ClinicSetupPage()
+        self.stack.addWidget(settings_page)
+        self.pages["settings"] = settings_page
+
+    # ---------------------------------
+    # Dashboard
+    # ---------------------------------
+
+    def add_dashboard(self):
+
+        page = QWidget()
+
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(25, 25, 25, 25)
+        layout.setSpacing(20)
+
+        welcome = QLabel("مرحباً بك في Ninja Dentist")
+        welcome.setObjectName("PageTitle")
+
+        description = QLabel(
+            "نظام الإدارة المتكامل لعيادات ومراكز الأسنان"
+        )
+        description.setObjectName("Muted")
+
+        layout.addWidget(welcome)
+        layout.addWidget(description)
+
+        stats_layout = QGridLayout()
+        stats_layout.setSpacing(15)
+
+        cards = [
+            ("إجمالي المرضى", "0"),
+            ("مواعيد اليوم", "0"),
+            ("إيرادات اليوم", "0.00"),
+            ("خطط علاج نشطة", "0"),
+        ]
+
+        for index, (title, value) in enumerate(cards):
+
+            card = QFrame()
+            card.setObjectName("StatCard")
+            card.setMinimumHeight(125)
+
+            card.setSizePolicy(
+                QSizePolicy.Expanding,
+                QSizePolicy.Fixed
             )
 
-    finally:
-        test_connection.close()
+            card_layout = QVBoxLayout(card)
+            card_layout.setContentsMargins(
+                18, 18, 18, 18
+            )
 
-    destination_connection = get_connection()
-    source_connection = sqlite3.connect(str(source_path))
+            title_label = QLabel(title)
+            title_label.setObjectName("StatTitle")
 
-    try:
-        source_connection.backup(destination_connection)
-        destination_connection.commit()
-    finally:
-        source_connection.close()
-        destination_connection.close()
+            value_label = QLabel(value)
+            value_label.setObjectName("StatValue")
 
-    return True
+            card_layout.addWidget(title_label)
+            card_layout.addWidget(value_label)
+            card_layout.addStretch()
 
+            stats_layout.addWidget(
+                card,
+                index // 2,
+                index % 2
+            )
 
-# =====================================================
-# DATABASE STATUS
-# =====================================================
+        layout.addLayout(stats_layout)
 
-def get_database_version():
-    with get_connection() as connection:
-        row = connection.execute("""
-            SELECT version
-            FROM schema_info
-            WHERE id = 1
-        """).fetchone()
+        activity_card = QFrame()
+        activity_card.setObjectName("ContentCard")
 
-        return row["version"] if row else 0
+        activity_layout = QVBoxLayout(activity_card)
+        activity_layout.setContentsMargins(
+            20, 20, 20, 20
+        )
 
+        section_title = QLabel("النشاط اليومي")
+        section_title.setObjectName("SectionTitle")
 
-def check_database_integrity():
-    with get_connection() as connection:
-        result = connection.execute(
-            "PRAGMA integrity_check"
-        ).fetchone()
+        activity_text = QLabel(
+            "سيظهر هنا ملخص المواعيد والعمليات اليومية "
+            "بعد تفعيل وحدات البرنامج."
+        )
+        activity_text.setObjectName("Placeholder")
+        activity_text.setWordWrap(True)
 
-        return result[0] if result else "unknown"
+        activity_layout.addWidget(section_title)
+        activity_layout.addSpacing(12)
+        activity_layout.addWidget(activity_text)
+
+        layout.addWidget(activity_card)
+        layout.addStretch()
+
+        self.stack.addWidget(page)
+        self.pages["dashboard"] = page
+
+    # ---------------------------------
+    # Placeholder Pages
+    # ---------------------------------
+
+    def add_placeholder_page(self, page_id, title):
+
+        page = QWidget()
+
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(30, 30, 30, 30)
+
+        heading = QLabel(title)
+        heading.setObjectName("PageTitle")
+
+        message = QLabel(
+            "هذه الوحدة قيد التطوير.\n"
+            "سيتم إضافة وظائفها في المرحلة المخصصة لها."
+        )
+
+        message.setObjectName("Placeholder")
+        message.setAlignment(Qt.AlignCenter)
+        message.setWordWrap(True)
+
+        content_card = QFrame()
+        content_card.setObjectName("ContentCard")
+
+        card_layout = QVBoxLayout(content_card)
+        card_layout.addStretch()
+        card_layout.addWidget(message)
+        card_layout.addStretch()
+
+        layout.addWidget(heading)
+        layout.addSpacing(20)
+        layout.addWidget(content_card, 1)
+
+        self.stack.addWidget(page)
+        self.pages[page_id] = page
+
+    # ---------------------------------
+    # Navigation
+    # ---------------------------------
+
+    def show_page(self, page_id):
+
+        if page_id not in self.pages:
+            return
+
+        self.stack.setCurrentWidget(
+            self.pages[page_id]
+        )
+
+        for key, button in self.nav_buttons.items():
+            button.setChecked(key == page_id)
+
+        titles = {
+            "dashboard": "الرئيسية",
+            "patients": "إدارة المرضى",
+            "appointments": "المواعيد والحجوزات",
+            "medical": "الملف الطبي",
+            "clinical_visits": "الزيارات الإكلينيكية",
+            "odontogram": "مخطط الأسنان",
+            "treatment": "خطط العلاج",
+            "finance": "الحسابات والمالية",
+            "treasury": "الخزينة",
+            "insurance": "التأمين والتعاقدات",
+            "inventory": "المخازن",
+            "employees": "الأطباء والموظفون",
+            "laboratory": "المعامل",
+            "crm": "متابعة المرضى",
+            "reports": "التقارير",
+            "settings": "إعدادات العيادة",
+        }
+
+        self.page_title.setText(
+            titles.get(page_id, "")
+        )
+
+        if page_id == "settings":
+
+            from database.db import get_setting
+
+            name = get_setting(
+                "clinic_name",
+                "عيادتي"
+            )
+
+            self.clinic_name_label.setText(name)
+
+        page = self.pages.get(page_id)
+        if page is not None and hasattr(page, "refresh_all"):
+            page.refresh_all()
