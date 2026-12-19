@@ -29,6 +29,7 @@ from config import (
 from ui.clinic_setup_page import ClinicSetupPage
 from ui.finance_page import FinancePage
 from ui.treasury_page import TreasuryPage
+from ui.insurance_page import InsurancePage
 from ui.patients_page import PatientsPage
 from ui.medical_records_page import MedicalRecordsPage
 from ui.clinical_visits_page import ClinicalVisitsPage
@@ -282,7 +283,6 @@ class MainWindow(QMainWindow):
         self.add_dashboard()
 
         placeholder_pages = {
-            "insurance": "التأمين والتعاقدات",
             "inventory": "المخازن",
             "employees": "الأطباء والموظفون",
             "laboratory": "إدارة المعامل",
@@ -329,7 +329,7 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(treatment_page)
         self.pages["treatment"] = treatment_page
 
-        # Finance & Treasury Pages
+        # Clinic Settings Page
 
         finance_page = FinancePage()
         self.stack.addWidget(finance_page)
@@ -339,7 +339,9 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(treasury_page)
         self.pages["treasury"] = treasury_page
 
-        # Clinic Settings Page
+        insurance_page = InsurancePage()
+        self.stack.addWidget(insurance_page)
+        self.pages["insurance"] = insurance_page
 
         settings_page = ClinicSetupPage()
         self.stack.addWidget(settings_page)
@@ -504,7 +506,6 @@ class MainWindow(QMainWindow):
             "treatment": "خطط العلاج",
             "finance": "الحسابات والمالية",
             "treasury": "الخزينة",
-            "insurance": "التأمين والتعاقدات",
             "inventory": "المخازن",
             "employees": "الأطباء والموظفون",
             "laboratory": "المعامل",
@@ -527,3 +528,6 @@ class MainWindow(QMainWindow):
             )
 
             self.clinic_name_label.setText(name)
+
+        if page_id == "insurance" and hasattr(self.pages["insurance"], "refresh_all"):
+            self.pages["insurance"].refresh_all()
