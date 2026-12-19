@@ -1,4 +1,3 @@
-
 import os
 import sqlite3
 from pathlib import Path
@@ -321,7 +320,6 @@ def initialize_database():
             )
         """)
 
-
         # =====================================
         # TREATMENT PLANS
         # =====================================
@@ -383,72 +381,89 @@ def initialize_database():
         """)
 
         # =====================================
-        # TREATMENT PLANS
+        # INVOICES & PATIENT ACCOUNTS
         # =====================================
 
         connection.execute("""
-            CREATE TABLE IF NOT EXISTS treatment_plans (
+            CREATE TABLE IF NOT EXISTS invoices (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
+                invoice_number TEXT NOT NULL UNIQUE,
                 patient_id INTEGER NOT NULL,
-                plan_title TEXT NOT NULL,
-                diagnosis TEXT,
-                dentist_name TEXT,
-                created_date TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'مسودة',
-                total_estimated REAL NOT NULL DEFAULT 0,
+                treatment_plan_id INTEGER,
+                visit_id INTEGER,
+                invoice_date TEXT NOT NULL,
+                due_date TEXT,
+                subtotal REAL NOT NULL DEFAULT 0,
+                discount REAL NOT NULL DEFAULT 0,
+                tax_amount REAL NOT NULL DEFAULT 0,
+                total_amount REAL NOT NULL DEFAULT 0,
+                status TEXT NOT NULL DEFAULT 'غير مدفوعة',
                 notes TEXT,
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY(patient_id) REFERENCES patients(id),
+                FOREIGN KEY(treatment_plan_id) REFERENCES treatment_plans(id),
+                FOREIGN KEY(visit_id) REFERENCES clinical_visits(id)
+            )
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_invoices_patient
+            ON invoices(patient_id, invoice_date)
+        """)
+
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS invoice_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                invoice_id INTEGER NOT NULL,
+                tooth_number TEXT,
+                item_description TEXT NOT NULL,
+                quantity INTEGER NOT NULL DEFAULT 1,
+                unit_price REAL NOT NULL DEFAULT 0,
+                line_total REAL NOT NULL DEFAULT 0,
+                FOREIGN KEY(invoice_id) REFERENCES invoices(id) ON DELETE CASCADE
+            )
+        """)
+
+        connection.execute("""
+            CREATE INDEX IF NOT EXISTS idx_invoice_items_invoice
+            ON invoice_items(invoice_id)
+        """)
+
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS payments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                invoice_id INTEGER NOT NULL,
+                patient_id INTEGER NOT NULL,
+                payment_date TEXT NOT NULL,
+                amount REAL NOT NULL,
+                payment_method TEXT NOT NULL DEFAULT 'نقدي',
+                reference_number TEXT,
+                notes TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY(invoice_id) REFERENCES invoices(id),
                 FOREIGN KEY(patient_id) REFERENCES patients(id)
             )
         """)
 
         connection.execute("""
-            CREATE INDEX IF NOT EXISTS idx_treatment_plans_patient
-            ON treatment_plans(patient_id)
+            CREATE INDEX IF NOT EXISTS idx_payments_patient
+            ON payments(patient_id, payment_date)
         """)
 
         connection.execute("""
-            CREATE INDEX IF NOT EXISTS idx_treatment_plans_status
-            ON treatment_plans(status)
+            CREATE INDEX IF NOT EXISTS idx_payments_invoice
+            ON payments(invoice_id)
         """)
 
-        # =====================================
-        # TREATMENT PLAN ITEMS
-        # =====================================
-
-        connection.execute("""
-            CREATE TABLE IF NOT EXISTS treatment_plan_items (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                plan_id INTEGER NOT NULL,
-                tooth_number TEXT,
-                procedure_name TEXT NOT NULL,
-                description TEXT,
-                priority TEXT DEFAULT 'عادي',
-                status TEXT NOT NULL DEFAULT 'مخطط',
-                estimated_cost REAL NOT NULL DEFAULT 0,
-                sequence INTEGER NOT NULL DEFAULT 0,
-                notes TEXT,
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY(plan_id) REFERENCES treatment_plans(id)
-            )
-        """)
-
-        connection.execute("""
-            CREATE INDEX IF NOT EXISTS idx_plan_items_plan
-            ON treatment_plan_items(plan_id, sequence)
-        """)
-
-        
         # =====================================
         # DATABASE VERSION UPDATE
         # =====================================
 
         connection.execute("""
             UPDATE schema_info
-           SET version = 5
-           WHERE id = 1 AND version < 5
+           SET version = 6
+           WHERE id = 1 AND version < 6
         """)
 
         connection.commit()
