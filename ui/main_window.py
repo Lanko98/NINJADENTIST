@@ -1,6 +1,7 @@
 from ui.treatment_plans_page import TreatmentPlansPage
 from ui.odontogram_page import OdontogramPage
 from ui.appointments_page import AppointmentsPage
+from ui.inventory_page import InventoryPage
 
 from PySide6.QtWidgets import (
     QMainWindow,
@@ -283,7 +284,6 @@ class MainWindow(QMainWindow):
         self.add_dashboard()
 
         placeholder_pages = {
-            "inventory": "المخازن",
             "employees": "الأطباء والموظفون",
             "laboratory": "إدارة المعامل",
             "crm": "متابعة المرضى",
@@ -329,7 +329,7 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(treatment_page)
         self.pages["treatment"] = treatment_page
 
-        # Clinic Settings Page
+        # Finance, Treasury, Insurance & Inventory Pages
 
         finance_page = FinancePage()
         self.stack.addWidget(finance_page)
@@ -342,6 +342,12 @@ class MainWindow(QMainWindow):
         insurance_page = InsurancePage()
         self.stack.addWidget(insurance_page)
         self.pages["insurance"] = insurance_page
+
+        inventory_page = InventoryPage()
+        self.stack.addWidget(inventory_page)
+        self.pages["inventory"] = inventory_page
+
+        # Clinic Settings Page
 
         settings_page = ClinicSetupPage()
         self.stack.addWidget(settings_page)
@@ -506,6 +512,7 @@ class MainWindow(QMainWindow):
             "treatment": "خطط العلاج",
             "finance": "الحسابات والمالية",
             "treasury": "الخزينة",
+            "insurance": "التأمين والتعاقدات",
             "inventory": "المخازن",
             "employees": "الأطباء والموظفون",
             "laboratory": "المعامل",
@@ -529,5 +536,6 @@ class MainWindow(QMainWindow):
 
             self.clinic_name_label.setText(name)
 
-        if page_id == "insurance" and hasattr(self.pages["insurance"], "refresh_all"):
-            self.pages["insurance"].refresh_all()
+        page = self.pages.get(page_id)
+        if page is not None and hasattr(page, "refresh_all"):
+            page.refresh_all()
