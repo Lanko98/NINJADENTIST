@@ -998,3 +998,32 @@ def check_database_integrity():
         ).fetchone()
 
         return result[0] if result else "unknown"
+# =====================================================
+# CLINIC SETTINGS HELPERS
+# =====================================================
+def get_setting(key, default=""):
+    with get_connection() as connection:
+        row = connection.execute("""
+            SELECT setting_value
+            FROM clinic_settings
+            WHERE setting_key = ?
+        """, (key,)).fetchone()
+        if row and row["setting_value"] is not None:
+            return row["setting_value"]
+        return default
+
+
+def save_setting(key, value):
+    with get_connection() as connection:
+        connection.execute("""
+            INSERT INTO clinic_settings (
+                setting_key,
+                setting_value,
+                updated_at
+            )
+            VALUES (?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(setting_key) DO UPDATE SET
+                setting_value = excluded.setting_value,
+                updated_at = CURRENT_TIMESTAMP
+        """, (key, str(value) if value is not None else ""))
+        connection.commit()
