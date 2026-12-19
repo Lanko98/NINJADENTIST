@@ -280,7 +280,6 @@ class MainWindow(QMainWindow):
         self.add_dashboard()
 
         placeholder_pages = {
-            "finance": "الحسابات والمالية",
             "insurance": "التأمين والتعاقدات",
             "inventory": "المخازن",
             "employees": "الأطباء والموظفون",
@@ -310,6 +309,11 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(medical_page)
         self.pages["medical"] = medical_page
 
+         # Finance Page
+        finance_page = FinancePage()
+        self.stack.addWidget(finance_page)
+        self.pages["finance"] = finance_page
+        
         # Clinical Visits Page
 
         visits_page = ClinicalVisitsPage()
