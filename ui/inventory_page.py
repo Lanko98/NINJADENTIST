@@ -455,6 +455,13 @@ class InventoryPage(QWidget):
         ref = self.tx_ref.text().strip()
         notes = self.tx_notes.toPlainText().strip()
 
+        if tx_type == "توريد" and self.tx_post_treasury.isChecked() and self.tx_account.currentData() is None:
+            QMessageBox.warning(
+                self, "لا توجد خزينة",
+                "اختر خزينة نشطة أو ألغِ خيار الترحيل إلى الخزينة."
+            )
+            return
+
         try:
             with get_connection() as conn:
                 row = conn.execute(
@@ -522,7 +529,7 @@ class InventoryPage(QWidget):
                             (
                                 acc_id,
                                 tx_date,
-                                total_cost,
+                                -total_cost,
                                 ref,
                                 tx_id,
                                 f"توريد مخزون: {row['name']} ({qty:.2f})",
