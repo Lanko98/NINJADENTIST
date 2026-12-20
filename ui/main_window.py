@@ -410,6 +410,10 @@ class MainWindow(QMainWindow):
             card_layout.addWidget(value_label)
             card_layout.addStretch()
 
+            if not hasattr(self, "dashboard_value_labels"):
+                self.dashboard_value_labels = {}
+            self.dashboard_value_labels[index] = value_label
+
             stats_layout.addWidget(
                 card,
                 index // 2,
@@ -429,12 +433,10 @@ class MainWindow(QMainWindow):
         section_title = QLabel("النشاط اليومي")
         section_title.setObjectName("SectionTitle")
 
-        activity_text = QLabel(
-            "سيظهر هنا ملخص المواعيد والعمليات اليومية "
-            "بعد تفعيل وحدات البرنامج."
-        )
+        activity_text = QLabel("جاري تحميل ملخص النشاط اليومي...")
         activity_text.setObjectName("Placeholder")
         activity_text.setWordWrap(True)
+        self.dashboard_activity_label = activity_text
 
         activity_layout.addWidget(section_title)
         activity_layout.addSpacing(12)
@@ -444,10 +446,98 @@ class MainWindow(QMainWindow):
         layout.addStretch()
 
         self.add_page("dashboard", page, scrollable=True)
+        self.refresh_dashboard()
 
     # ---------------------------------
     # Navigation
     # ---------------------------------
+
+
+    def refresh_dashboard(self):
+        """تحديث بطاقات اللوحة الرئيسية من قاعدة البيانات الفعلية."""
+        labels = getattr(self, "dashboard_value_labels", None)
+        if not labels:
+            return
+        try:
+            from database.db import get_connection
+            conn = get_connection()
+        except Exception:
+            return
+
+        def _table_exists(name):
+            row = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                (name,),
+            ).fetchone()
+            return row is not None
+
+        def _scalar(sql, params=(), default=0):
+            try:
+                row = conn.execute(sql, params).fetchone()
+                if not row or row[0] is None:
+                    return default
+                return row[0]
+            except Exception:
+                return default
+
+        try:
+            patients_cnt = _scalar("SELECT COUNT(*) FROM patients", (), 0) if _table_exists("patients") else 0
+            appt_today = (
+                _scalar(
+                    "SELECT COUNT(*) FROM appointments WHERE date(appointment_date) = date('now', 'localtime')",
+                    (),
+                    0,
+                )
+                if _table_exists("appointments")
+                else 0
+            )
+            revenue_today = 0.0
+            if _table_exists("payments"):
+                revenue_today = float(
+                    _scalar(
+                        "SELECT COALESCE(SUM(amount), 0) FROM payments WHERE date(payment_date) = date('now', 'localtime')",
+                        (),
+                        0.0,
+                    )
+                )
+            elif _table_exists("invoices"):
+                revenue_today = float(
+                    _scalar(
+                        "SELECT COALESCE(SUM(paid_amount), 0) FROM invoices WHERE date(created_at) = date('now', 'localtime')",
+                        (),
+                        0.0,
+                    )
+                )
+            active_plans = (
+                _scalar(
+                    "SELECT COUNT(*) FROM treatment_plans WHERE lower(COALESCE(status, '')) IN ('active', 'in_progress', 'open', 'نشطة', 'جارية')",
+                    (),
+                    0,
+                )
+                if _table_exists("treatment_plans")
+                else 0
+            )
+
+            values = [
+                f"{int(patients_cnt):,}",
+                f"{int(appt_today):,}",
+                f"{revenue_today:,.2f}",
+                f"{int(active_plans):,}",
+            ]
+            for idx, text in enumerate(values):
+                if idx in labels:
+                    labels[idx].setText(text)
+
+            if hasattr(self, "dashboard_activity_label") and self.dashboard_activity_label is not None:
+                self.dashboard_activity_label.setText(
+                    f"المرضى: {int(patients_cnt):,} | مواعيد اليوم: {int(appt_today):,} | "
+                    f"إيرادات اليوم: {revenue_today:,.2f} | خطط علاج نشطة: {int(active_plans):,}"
+                )
+        finally:
+            try:
+                conn.close()
+            except Exception:
+                pass
 
     def show_page(self, page_id):
 
@@ -494,6 +584,9 @@ class MainWindow(QMainWindow):
             )
 
             self.clinic_name_label.setText(name)
+
+        if page_id == "dashboard" and hasattr(self, "refresh_dashboard"):
+            self.refresh_dashboard()
 
         page = self.page_widgets.get(page_id)
         if page is not None and hasattr(page, "refresh_all"):
