@@ -16,6 +16,8 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QSizePolicy,
     QScrollArea,
+    QTableWidget,
+    QHeaderView,
 )
 
 from PySide6.QtCore import Qt, QUrl
@@ -280,6 +282,36 @@ class MainWindow(QMainWindow):
     # Create Pages
     # ---------------------------------
 
+    def add_page(self, page_id, page, scrollable=False):
+        """Register a page with optional responsive scrolling and text wrapping."""
+        if scrollable:
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setFrameShape(QFrame.NoFrame)
+            scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+            scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+            page.setMinimumWidth(0)
+            scroll.setWidget(page)
+            self.stack.addWidget(scroll)
+        else:
+            self.stack.addWidget(page)
+
+        # Wrap labels so long Arabic/English text does not get clipped.
+        for label in page.findChildren(QLabel):
+            label.setWordWrap(True)
+            label.setMinimumWidth(0)
+
+        # Long table content wraps; scrollbars appear when needed.
+        for table in page.findChildren(QTableWidget):
+            table.setWordWrap(True)
+            table.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+            table.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+            table.verticalHeader().setSectionResizeMode(
+                QHeaderView.ResizeToContents
+            )
+
+        self.pages[page_id] = page
+
     def create_pages(self):
 
         self.add_dashboard()
@@ -332,24 +364,19 @@ class MainWindow(QMainWindow):
         # Finance, Treasury, Insurance, Inventory & Employees Pages
 
         finance_page = FinancePage()
-        self.stack.addWidget(finance_page)
-        self.pages["finance"] = finance_page
+        self.add_page("finance", finance_page, scrollable=True)
 
         treasury_page = TreasuryPage()
-        self.stack.addWidget(treasury_page)
-        self.pages["treasury"] = treasury_page
+        self.add_page("treasury", treasury_page, scrollable=True)
 
         insurance_page = InsurancePage()
-        self.stack.addWidget(insurance_page)
-        self.pages["insurance"] = insurance_page
+        self.add_page("insurance", insurance_page, scrollable=True)
 
         inventory_page = InventoryPage()
-        self.stack.addWidget(inventory_page)
-        self.pages["inventory"] = inventory_page
+        self.add_page("inventory", inventory_page, scrollable=True)
 
         employees_page = EmployeesPage()
-        self.stack.addWidget(employees_page)
-        self.pages["employees"] = employees_page
+        self.add_page("employees", employees_page, scrollable=True)
 
         # Clinic Settings Page
 
