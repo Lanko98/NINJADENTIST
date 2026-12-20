@@ -484,6 +484,13 @@ class EmployeesPage(QWidget):
         ref = self.payout_ref.text().strip()
         notes = self.payout_notes.toPlainText().strip()
 
+        if self.payout_post_treasury.isChecked() and self.payout_account.currentData() is None:
+            QMessageBox.warning(
+                self, "لا توجد خزينة",
+                "اختر خزينة نشطة أو ألغِ خيار الترحيل إلى الخزينة."
+            )
+            return
+
         try:
             with get_connection() as conn:
                 emp = conn.execute(
@@ -519,7 +526,7 @@ class EmployeesPage(QWidget):
                             (
                                 acc_id,
                                 payout_date,
-                                amount,
+                                -amount,
                                 ref,
                                 payout_id,
                                 f"صرف {payout_type}: {emp['full_name']}",
