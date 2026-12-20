@@ -618,10 +618,38 @@ class FinancePage(QWidget):
 
         try:
             with get_connection() as conn:
+                # Lock the SQLite write transaction before calculating the balance.
+                # This prevents two payment operations from using the same old balance.
+                conn.execute("BEGIN IMMEDIATE")
+
                 inv = conn.execute(
-                    "SELECT total_amount, invoice_number FROM invoices WHERE id = ?",
+                    "SELECT patient_id, total_amount, invoice_number FROM invoices WHERE id = ?",
                     (invoice_id,),
                 ).fetchone()
+                if inv is None:
+                    QMessageBox.warning(self, "فاتورة غير موجودة", "الفاتورة المحددة لم تعد موجودة.")
+                    conn.rollback()
+                    return
+
+                if int(inv["patient_id"]) != int(patient_id):
+                    QMessageBox.warning(
+                        self, "عدم تطابق البيانات",
+                        "الفاتورة المحددة لا تخص المريض المختار. اختر فاتورة المريض الصحيح.",
+                    )
+                    conn.rollback()
+                    return
+
+                treasury_account = conn.execute(
+                    "SELECT id FROM treasury_accounts WHERE is_active = 1 ORDER BY id LIMIT 1"
+                ).fetchone()
+                if treasury_account is None:
+                    QMessageBox.warning(
+                        self, "لا توجد خزينة نشطة",
+                        "لا يمكن تسجيل التحصيل قبل إنشاء خزينة نشطة من شاشة الخزينة.",
+                    )
+                    conn.rollback()
+                    return
+
                 paid_so_far = conn.execute(
                     "SELECT COALESCE(SUM(amount), 0) AS s FROM payments WHERE invoice_id = ?",
                     (invoice_id,),
@@ -636,13 +664,26 @@ class FinancePage(QWidget):
                     )
                     return
 
-                conn.execute("""
+                payment_cursor = conn.execute("""
                     INSERT INTO payments (
                         invoice_id, patient_id, payment_date,
                         amount, payment_method, reference_number
                     )
                     VALUES (?, ?, ?, ?, ?, ?)
                 """, (invoice_id, patient_id, pay_date, amount, method, ref))
+                payment_id = payment_cursor.lastrowid
+
+                # Patient collection and its treasury entry are one atomic operation.
+                conn.execute("""
+                    INSERT INTO treasury_transactions (
+                        account_id, tx_date, tx_type, category, amount,
+                        reference_number, source_module, source_id, description
+                    )
+                    VALUES (?, ?, 'إيراد', 'تحصيل مرضى', ?, ?, 'payments', ?, ?)
+                """, (
+                    treasury_account["id"], pay_date, amount, ref or inv["invoice_number"],
+                    payment_id, f"تحصيل فاتورة {inv['invoice_number']} ({method})",
+                ))
 
                 new_paid = float(paid_so_far) + amount
                 new_status = (
@@ -666,7 +707,10 @@ class FinancePage(QWidget):
             self.payment_ref.clear()
             self.load_invoices_and_payments()
             self.build_statement()
-            QMessageBox.information(self, "تم التسجيل", "تم تسجيل الدفعة بنجاح.")
+            QMessageBox.information(
+                self, "تم التسجيل",
+                "تم تسجيل الدفعة وترحيلها إلى الخزينة بنجاح."
+            )
         except Exception as exc:
             QMessageBox.critical(self, "خطأ", f"تعذر تسجيل الدفعة:\n{exc}")
 
