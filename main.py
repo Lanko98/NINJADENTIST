@@ -6,7 +6,19 @@ from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QLockFile, Qt
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import (
+    QApplication,
+    QDialog,
+    QHBoxLayout,
+    QLabel,
+    QMessageBox,
+    QPlainTextEdit,
+    QPushButton,
+    QVBoxLayout,
+)
+
+from licensing.device import get_device_fingerprint
+from licensing.license_manager import load_license, save_license
 
 
 def update_boot_splash(message):
@@ -75,6 +87,60 @@ def release_lock(instance_lock):
         pass
 
 
+class ActivationDialog(QDialog):
+    def __init__(self, reason: str, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("تفعيل Ninja Dentist")
+        self.setMinimumWidth(520)
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel(f"حالة الترخيص: {reason}"))
+
+        try:
+            fp = get_device_fingerprint()
+        except Exception as exc:
+            fp = f"تعذر قراءة البصمة: {exc}"
+
+        fp_box = QPlainTextEdit(fp)
+        fp_box.setReadOnly(True)
+        fp_box.setMaximumHeight(60)
+        layout.addWidget(QLabel("أرسل بصمة الجهاز التالية للحصول على مفتاح التفعيل:"))
+        layout.addWidget(fp_box)
+
+        self.token_input = QPlainTextEdit()
+        self.token_input.setPlaceholderText("الصق مفتاح الترخيص هنا...")
+        layout.addWidget(QLabel("مفتاح الترخيص:"))
+        layout.addWidget(self.token_input)
+
+        self.status_label = QLabel("")
+        layout.addWidget(self.status_label)
+
+        btns = QHBoxLayout()
+        activate_btn = QPushButton("تفعيل")
+        cancel_btn = QPushButton("خروج")
+        activate_btn.clicked.connect(self._on_activate)
+        cancel_btn.clicked.connect(self.reject)
+        btns.addWidget(activate_btn)
+        btns.addWidget(cancel_btn)
+        layout.addLayout(btns)
+
+    def _on_activate(self):
+        token = self.token_input.toPlainText().strip()
+        ok, msg = save_license(token)
+        self.status_label.setText(msg)
+        if ok:
+            self.accept()
+
+
+def ensure_licensed() -> bool:
+    valid, message, _ = load_license()
+    if valid:
+        return True
+    close_boot_splash()
+    dialog = ActivationDialog(message)
+    return dialog.exec() == QDialog.DialogCode.Accepted
+
+
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("Ninja Dentist")
@@ -122,6 +188,18 @@ def main():
         update_boot_splash("جاري تجهيز قاعدة البيانات...")
 
         initialize_database()
+
+        current_stage = "التحقق من الترخيص"
+        update_boot_splash("جاري التحقق من الترخيص...")
+
+        if not ensure_licensed():
+            release_lock(instance_lock)
+            if crash_file is not None:
+                try:
+                    crash_file.close()
+                except Exception:
+                    pass
+            return 0
 
         current_stage = "تحميل تنسيقات الواجهة"
         update_boot_splash("جاري تحميل تصميم البرنامج...")
