@@ -3,6 +3,9 @@ from ui.odontogram_page import OdontogramPage
 from ui.appointments_page import AppointmentsPage
 from ui.inventory_page import InventoryPage
 from ui.employees_page import EmployeesPage
+from ui.laboratory_page import LaboratoryPage
+from ui.crm_page import CrmPage
+from ui.reports_page import ReportsPage
 
 from PySide6.QtWidgets import (
     QMainWindow,
@@ -325,21 +328,12 @@ class MainWindow(QMainWindow):
 
         self.add_dashboard()
 
-        placeholder_pages = {
-            "laboratory": "إدارة المعامل",
-            "crm": "متابعة المرضى",
-            "reports": "التقارير والإحصائيات",
-        }
-
-        for page_id, title in placeholder_pages.items():
-            self.add_placeholder_page(page_id, title)
-
         # Core Pages (wrapped consistently for responsive layout)
         self.add_page("patients", PatientsPage(), scrollable=True)
         self.add_page("appointments", AppointmentsPage(), scrollable=True)
         self.add_page("medical", MedicalRecordsPage(), scrollable=True)
         self.add_page("clinical_visits", ClinicalVisitsPage(), scrollable=True)
-        self.add_page("odontogram", OdontogramPage(), scrollable=True)
+        self.add_page("odontogram", OdontogramPage(), scrollable=False)
         self.add_page("treatment", TreatmentPlansPage(), scrollable=True)
 
         # Finance, Treasury, Insurance, Inventory & Employees Pages
@@ -348,6 +342,11 @@ class MainWindow(QMainWindow):
         self.add_page("insurance", InsurancePage(), scrollable=True)
         self.add_page("inventory", InventoryPage(), scrollable=True)
         self.add_page("employees", EmployeesPage(), scrollable=True)
+
+        # Laboratory, CRM & Reports Pages
+        self.add_page("laboratory", LaboratoryPage(), scrollable=True)
+        self.add_page("crm", CrmPage(), scrollable=True)
+        self.add_page("reports", ReportsPage(), scrollable=True)
 
         # Clinic Settings Page
         self.add_page("settings", ClinicSetupPage(), scrollable=True)
@@ -445,43 +444,6 @@ class MainWindow(QMainWindow):
         layout.addStretch()
 
         self.add_page("dashboard", page, scrollable=True)
-
-    # ---------------------------------
-    # Placeholder Pages
-    # ---------------------------------
-
-    def add_placeholder_page(self, page_id, title):
-
-        page = QWidget()
-
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(30, 30, 30, 30)
-
-        heading = QLabel(title)
-        heading.setObjectName("PageTitle")
-
-        message = QLabel(
-            "هذه الوحدة قيد التطوير.\n"
-            "سيتم إضافة وظائفها في المرحلة المخصصة لها."
-        )
-
-        message.setObjectName("Placeholder")
-        message.setAlignment(Qt.AlignCenter)
-        message.setWordWrap(True)
-
-        content_card = QFrame()
-        content_card.setObjectName("ContentCard")
-
-        card_layout = QVBoxLayout(content_card)
-        card_layout.addStretch()
-        card_layout.addWidget(message)
-        card_layout.addStretch()
-
-        layout.addWidget(heading)
-        layout.addSpacing(20)
-        layout.addWidget(content_card, 1)
-
-        self.add_page("placeholder_" + page_id if False else page_id, page, scrollable=False)
 
     # ---------------------------------
     # Navigation
