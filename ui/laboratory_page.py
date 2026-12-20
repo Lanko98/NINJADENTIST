@@ -61,8 +61,15 @@ class LaboratoryPage(QWidget):
         return base / "ninja_dentist.db"
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(str(self._get_db_path()))
+        if hasattr(db_module, "get_connection"):
+            conn = db_module.get_connection()
+            if getattr(conn, "row_factory", None) is None:
+                conn.row_factory = sqlite3.Row
+            return conn
+        conn = sqlite3.connect(str(self._get_db_path()), timeout=30.0)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA busy_timeout = 30000;")
+        conn.execute("PRAGMA foreign_keys = ON;")
         return conn
 
     def _init_storage(self):
