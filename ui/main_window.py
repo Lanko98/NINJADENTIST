@@ -53,6 +53,7 @@ class MainWindow(QMainWindow):
         self.setLayoutDirection(Qt.RightToLeft)
 
         self.pages = {}
+        self.page_widgets = {}
         self.nav_buttons = {}
 
         self.build_interface()
@@ -75,6 +76,7 @@ class MainWindow(QMainWindow):
         main_layout.addWidget(self.sidebar)
 
         content_area = QWidget()
+        content_area.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
         content_layout = QVBoxLayout(content_area)
         content_layout.setContentsMargins(0, 0, 0, 0)
@@ -84,7 +86,8 @@ class MainWindow(QMainWindow):
         content_layout.addWidget(self.topbar)
 
         self.stack = QStackedWidget()
-        content_layout.addWidget(self.stack)
+        self.stack.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        content_layout.addWidget(self.stack, 1)
 
         self.create_pages()
 
@@ -284,18 +287,6 @@ class MainWindow(QMainWindow):
 
     def add_page(self, page_id, page, scrollable=False):
         """Register a page with optional responsive scrolling and text wrapping."""
-        if scrollable:
-            scroll = QScrollArea()
-            scroll.setWidgetResizable(True)
-            scroll.setFrameShape(QFrame.NoFrame)
-            scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-            scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-            page.setMinimumWidth(0)
-            scroll.setWidget(page)
-            self.stack.addWidget(scroll)
-        else:
-            self.stack.addWidget(page)
-
         # Wrap labels so long Arabic/English text does not get clipped.
         for label in page.findChildren(QLabel):
             label.setWordWrap(True)
@@ -310,7 +301,25 @@ class MainWindow(QMainWindow):
                 QHeaderView.ResizeToContents
             )
 
-        self.pages[page_id] = page
+        page.setMinimumWidth(0)
+        page.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+
+        if scrollable:
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setFrameShape(QFrame.NoFrame)
+            scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+            scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+            scroll.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+            scroll.setWidget(page)
+            self.stack.addWidget(scroll)
+            container = scroll
+        else:
+            self.stack.addWidget(page)
+            container = page
+
+        self.pages[page_id] = container
+        self.page_widgets[page_id] = page
 
     def create_pages(self):
 
@@ -325,64 +334,23 @@ class MainWindow(QMainWindow):
         for page_id, title in placeholder_pages.items():
             self.add_placeholder_page(page_id, title)
 
-        # Patients Page
-
-        patients_page = PatientsPage()
-        self.stack.addWidget(patients_page)
-        self.pages["patients"] = patients_page
-
-        # Appointments Page
-
-        appointments_page = AppointmentsPage()
-        self.stack.addWidget(appointments_page)
-        self.pages["appointments"] = appointments_page
-
-        # Medical Records Page
-
-        medical_page = MedicalRecordsPage()
-        self.stack.addWidget(medical_page)
-        self.pages["medical"] = medical_page
-
-        # Clinical Visits Page
-
-        visits_page = ClinicalVisitsPage()
-        self.stack.addWidget(visits_page)
-        self.pages["clinical_visits"] = visits_page
-
-        # Odontogram Page
-
-        odontogram_page = OdontogramPage()
-        self.stack.addWidget(odontogram_page)
-        self.pages["odontogram"] = odontogram_page
-
-        # Treatment Plans Page
-
-        treatment_page = TreatmentPlansPage()
-        self.stack.addWidget(treatment_page)
-        self.pages["treatment"] = treatment_page
+        # Core Pages (wrapped consistently for responsive layout)
+        self.add_page("patients", PatientsPage(), scrollable=True)
+        self.add_page("appointments", AppointmentsPage(), scrollable=True)
+        self.add_page("medical", MedicalRecordsPage(), scrollable=True)
+        self.add_page("clinical_visits", ClinicalVisitsPage(), scrollable=True)
+        self.add_page("odontogram", OdontogramPage(), scrollable=True)
+        self.add_page("treatment", TreatmentPlansPage(), scrollable=True)
 
         # Finance, Treasury, Insurance, Inventory & Employees Pages
-
-        finance_page = FinancePage()
-        self.add_page("finance", finance_page, scrollable=True)
-
-        treasury_page = TreasuryPage()
-        self.add_page("treasury", treasury_page, scrollable=True)
-
-        insurance_page = InsurancePage()
-        self.add_page("insurance", insurance_page, scrollable=True)
-
-        inventory_page = InventoryPage()
-        self.add_page("inventory", inventory_page, scrollable=True)
-
-        employees_page = EmployeesPage()
-        self.add_page("employees", employees_page, scrollable=True)
+        self.add_page("finance", FinancePage(), scrollable=True)
+        self.add_page("treasury", TreasuryPage(), scrollable=True)
+        self.add_page("insurance", InsurancePage(), scrollable=True)
+        self.add_page("inventory", InventoryPage(), scrollable=True)
+        self.add_page("employees", EmployeesPage(), scrollable=True)
 
         # Clinic Settings Page
-
-        settings_page = ClinicSetupPage()
-        self.stack.addWidget(settings_page)
-        self.pages["settings"] = settings_page
+        self.add_page("settings", ClinicSetupPage(), scrollable=True)
 
     # ---------------------------------
     # Dashboard
@@ -476,8 +444,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(activity_card)
         layout.addStretch()
 
-        self.stack.addWidget(page)
-        self.pages["dashboard"] = page
+        self.add_page("dashboard", page, scrollable=True)
 
     # ---------------------------------
     # Placeholder Pages
@@ -514,8 +481,7 @@ class MainWindow(QMainWindow):
         layout.addSpacing(20)
         layout.addWidget(content_card, 1)
 
-        self.stack.addWidget(page)
-        self.pages[page_id] = page
+        self.add_page("placeholder_" + page_id if False else page_id, page, scrollable=False)
 
     # ---------------------------------
     # Navigation
@@ -567,6 +533,6 @@ class MainWindow(QMainWindow):
 
             self.clinic_name_label.setText(name)
 
-        page = self.pages.get(page_id)
+        page = self.page_widgets.get(page_id)
         if page is not None and hasattr(page, "refresh_all"):
             page.refresh_all()
