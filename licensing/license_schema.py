@@ -10,4 +10,4 @@ LICENSE_DEVICE_LIMIT = 1
 
 # ضع المفتاح العام الناتج من license_tools/generate_keys.py هنا.
 # لا تضع المفتاح الخاص في هذا الملف مطلقًا.
-PUBLIC_KEY_B64 = "REPLACE_WITH_PUBLIC_KEY"
+PUBLIC_KEY_B64 = "kO3oMVgxtjzGpZv1pJX5MbEj1px/am/vUqGLGCUXnQE="
